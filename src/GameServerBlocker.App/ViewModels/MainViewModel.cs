@@ -132,6 +132,8 @@ public partial class MainViewModel : ObservableObject
         {
             _logger?.LogInformation("Initializing application state...");
 
+            IsSettingsViewActive = false;
+
             // 1. Reconcile startup state (clean up orphaned/interrupted rules)
             await _firewallService.ReconcileStartupStateAsync(cancellationToken);
 

@@ -559,9 +559,10 @@
             </Grid>
 
             <!-- IN-WINDOW SETTINGS SCREEN (Epic Games style) -->
-            <local:SettingsView Grid.Row="1"
-                                DataContext="{Binding Diagnostics}"
-                                Visibility="{Binding IsSettingsViewActive, Converter={StaticResource BoolToVisConverter}}" />
+            <Grid Grid.Row="1"
+                  Visibility="{Binding IsSettingsViewActive, Converter={StaticResource BoolToVisConverter}}">
+                <local:SettingsView DataContext="{Binding Diagnostics}" />
+            </Grid>
         </Grid>
     </Border>
 </Window>
