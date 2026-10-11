@@ -16,17 +16,17 @@
         <SolidColorBrush x:Key="CardSelectedBackgroundBrush" Color="#1C2337" />
         <SolidColorBrush x:Key="CardBorderBrush" Color="#282D3F" />
         <SolidColorBrush x:Key="CardHoverBorderBrush" Color="#3E4661" />
-        <SolidColorBrush x:Key="CardSelectedBorderBrush" Color="#F06414" />
+        <SolidColorBrush x:Key="CardSelectedBorderBrush" Color="#0078D4" />
 
-        <!-- Dynamic Game Accent Brushes (Defaults to Overwatch Orange, switches dynamically per active game) -->
-        <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#F06414" />
-        <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF771F" />
-        <SolidColorBrush x:Key="AccentPressedBrush" Color="#D4540B" />
+        <!-- Unified Theme Accent Brushes (Windows Blue #0078D4) -->
+        <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#0078D4" />
+        <SolidColorBrush x:Key="AccentHoverBrush" Color="#1A8ADF" />
+        <SolidColorBrush x:Key="AccentPressedBrush" Color="#006CBE" />
 
         <!-- Backward Compatibility Aliases -->
-        <SolidColorBrush x:Key="AccentOrangeBrush" Color="#F06414" />
-        <SolidColorBrush x:Key="AccentOrangeHoverBrush" Color="#FF771F" />
-        <SolidColorBrush x:Key="AccentOrangePressedBrush" Color="#D4540B" />
+        <SolidColorBrush x:Key="AccentOrangeBrush" Color="#0078D4" />
+        <SolidColorBrush x:Key="AccentOrangeHoverBrush" Color="#1A8ADF" />
+        <SolidColorBrush x:Key="AccentOrangePressedBrush" Color="#006CBE" />
         <SolidColorBrush x:Key="AccentDisabledBrush" Color="#252A3A" />
         <SolidColorBrush x:Key="DisabledTextBrush" Color="#64748B" />
 
