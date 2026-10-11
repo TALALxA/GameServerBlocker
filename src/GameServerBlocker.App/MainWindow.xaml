@@ -67,6 +67,63 @@
 
                 <!-- Right Utility Area -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch">
+                    <!-- Live Firewall Status Pill -->
+                    <Border WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="{Binding FirewallStatusTooltip}"
+                            CornerRadius="12"
+                            Height="24"
+                            Padding="8,0"
+                            Margin="0,0,10,0"
+                            VerticalAlignment="Center">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#171A27" />
+                                <Setter Property="BorderBrush" Value="#282D3F" />
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFirewallActive}" Value="True">
+                                        <Setter Property="Background" Value="#132E22" />
+                                        <Setter Property="BorderBrush" Value="#1E5C41" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- Shield Icon -->
+                            <Path Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="Data" Value="M 6,1 L 11,3 L 11,7 C 11,10 6,12 6,12 C 6,12 1,10 1,7 L 1,3 Z" />
+                                        <Setter Property="Stroke" Value="{StaticResource MutedTextBrush}" />
+                                        <Setter Property="StrokeThickness" Value="1.2" />
+                                        <Setter Property="Fill" Value="Transparent" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsFirewallActive}" Value="True">
+                                                <Setter Property="Stroke" Value="#22C55E" />
+                                                <Setter Property="Fill" Value="#22C55E" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                            <TextBlock Text="{Binding FirewallStatusText}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsFirewallActive}" Value="True">
+                                                <Setter Property="Foreground" Value="#4ADE80" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Settings / Back Action Button -->
                     <Button Command="{Binding ToggleSettingsCommand}"
                             WindowChrome.IsHitTestVisibleInChrome="True"
@@ -74,16 +131,34 @@
                             Margin="0,0,8,0">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource TitleBarActionButtonStyle}">
-                                <Setter Property="Content" Value="Settings" />
                                 <Setter Property="ToolTip" Value="Settings" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsSettingsViewActive}" Value="True">
-                                        <Setter Property="Content" Value="Back to Games" />
                                         <Setter Property="ToolTip" Value="Return to games dashboard" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
+                        <Grid>
+                            <!-- Dashboard Mode: Modern Gear Icon + "Settings" -->
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                        Visibility="{Binding IsSettingsViewActive, Converter={StaticResource InverseBoolToVisConverter}}">
+                                <Path Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Data="M 9.4,1.5 L 8.6,0.1 C 8.4,0 8.2,0 8,0 L 7,0 C 6.8,0 6.6,0.1 6.5,0.3 L 5.6,1.7 C 5.1,1.9 4.6,2.2 4.2,2.6 L 2.6,2 C 2.4,1.9 2.1,2 2,2.2 L 1.2,3.5 C 1,3.7 1.1,4 1.3,4.2 L 2.6,5.1 C 2.5,5.6 2.5,6.1 2.5,6.6 C 2.5,7.1 2.5,7.6 2.6,8.1 L 1.3,9 C 1.1,9.2 1,9.5 1.2,9.7 L 2,11 C 2.1,11.2 2.4,11.3 2.6,11.2 L 4.2,10.6 C 4.6,11 5.1,11.3 5.6,11.5 L 6.5,12.9 C 6.6,13.1 6.8,13.2 7,13.2 L 8,13.2 C 8.2,13.2 8.4,13.1 8.6,12.9 L 9.4,11.5 C 9.9,11.3 10.4,11 10.8,10.6 L 12.4,11.2 C 12.6,11.3 12.9,11.2 13,11 L 13.8,9.7 C 14,9.5 13.9,9.2 13.7,9 L 12.4,8.1 C 12.5,7.6 12.5,7.1 12.5,6.6 C 12.5,6.1 12.5,5.6 12.4,5.1 L 13.7,4.2 C 13.9,4 14,3.7 13.8,3.5 L 13,2.2 C 12.9,2 12.6,1.9 12.4,2 L 10.8,2.6 C 10.4,2.2 9.9,1.9 9.4,1.7 Z M 7.5,4 C 8.9,4 10,5.1 10,6.5 C 10,7.9 8.9,9 7.5,9 C 6.1,9 5,7.9 5,6.5 C 5,5.1 6.1,4 7.5,4 Z" />
+                                <TextBlock Text="Settings" VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <!-- Settings Active Mode: Left Arrow + "Back to Games" -->
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                        Visibility="{Binding IsSettingsViewActive, Converter={StaticResource BoolToVisConverter}}">
+                                <Path Width="8" Height="9" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M 6,1 L 1,6 L 6,11" />
+                                <TextBlock Text="Back to Games" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
                     </Button>
 
                     <!-- Divider -->

@@ -559,4 +559,26 @@ public class MainViewModelTests
             Assert.DoesNotContain("SDR", card.Subtitle, StringComparison.OrdinalIgnoreCase);
         }
     }
+
+    [Fact]
+    public void TitleBarFirewallStatus_UpdatesWhenActiveProfileChanges()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        Assert.False(vm.IsFirewallActive);
+        Assert.Equal("All Allowed", vm.FirewallStatusText);
+        Assert.Contains("All server regions allowed", vm.FirewallStatusTooltip);
+
+        vm.ActiveProfile = BlockingProfile.MiddleEast;
+        Assert.True(vm.IsFirewallActive);
+        Assert.Equal("Middle East Blocked", vm.FirewallStatusText);
+        Assert.Contains("Middle East servers blocked", vm.FirewallStatusTooltip);
+
+        vm.ActiveProfile = BlockingProfile.Asia;
+        Assert.True(vm.IsFirewallActive);
+        Assert.Equal("Asia Blocked", vm.FirewallStatusText);
+
+        vm.ActiveProfile = BlockingProfile.OutsideEurope;
+        Assert.True(vm.IsFirewallActive);
+        Assert.Equal("Europe Only", vm.FirewallStatusText);
+    }
 }

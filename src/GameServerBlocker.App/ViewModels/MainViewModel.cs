@@ -35,6 +35,7 @@ public partial class MainViewModel : ObservableObject
     private string _selectedGameId = "overwatch";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FirewallStatusTooltip))]
     private string _gameDisplayName = "Overwatch 2";
 
     [ObservableProperty]
@@ -49,7 +50,39 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    [NotifyPropertyChangedFor(nameof(IsFirewallActive))]
+    [NotifyPropertyChangedFor(nameof(FirewallStatusText))]
+    [NotifyPropertyChangedFor(nameof(FirewallStatusTooltip))]
     private BlockingProfile _activeProfile = BlockingProfile.AllowAll;
+
+    /// <summary>
+    /// Gets whether any blocking firewall rules are active.
+    /// </summary>
+    public bool IsFirewallActive => ActiveProfile != BlockingProfile.AllowAll;
+
+    /// <summary>
+    /// Gets a concise title bar status text for the active firewall profile.
+    /// </summary>
+    public string FirewallStatusText => ActiveProfile switch
+    {
+        BlockingProfile.AllowAll => "All Allowed",
+        BlockingProfile.MiddleEast => "Middle East Blocked",
+        BlockingProfile.Asia => "Asia Blocked",
+        BlockingProfile.OutsideEurope => "Europe Only",
+        _ => "All Allowed"
+    };
+
+    /// <summary>
+    /// Gets an informative tooltip describing current firewall state for the selected game.
+    /// </summary>
+    public string FirewallStatusTooltip => ActiveProfile switch
+    {
+        BlockingProfile.AllowAll => $"{GameDisplayName}: All server regions allowed (no active blocking)",
+        BlockingProfile.MiddleEast => $"{GameDisplayName}: Middle East servers blocked by Windows Firewall",
+        BlockingProfile.Asia => $"{GameDisplayName}: Asia servers blocked by Windows Firewall",
+        BlockingProfile.OutsideEurope => $"{GameDisplayName}: All servers outside Europe blocked by Windows Firewall",
+        _ => $"{GameDisplayName}: Firewall status normal"
+    };
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]

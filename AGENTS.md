@@ -78,11 +78,11 @@ CRITICAL: Every window in this application (both existing windows and any new wi
   - Requires standard user privileges (no UAC prompt on Windows boot).
 - Minimize to Tray on Close: Closing the main window hides it to the tray when enabled, keeping firewall rules actively enforced in the background.
 
-## 5. Settings Window Invariants
-- Minimal UI: The Settings window must remain minimal, clean, and completely free of developer/technical jargon (no CIDR, subnet counts, sync tokens, generation IDs, or raw protocol descriptions).
-- 2-Tab Layout:
-  - "General": Startup with Windows, Start minimized, Minimize to tray on close, and Application Logs.
-  - "Status": Server Blocker current filter status and game server list status.
+## 5. Settings Screen Invariants
+- Minimal UI: The Settings screen is built-in within the main application window, remaining minimal, clean, and completely free of developer/technical jargon (no CIDR, subnet counts, sync tokens, generation IDs, or raw protocol descriptions).
+- Single-Page Layout:
+  - Clean card-based sections: Startup preferences, System Tray behavior, Application Logs, and Application Information.
+  - Active firewall filtering state is surfaced directly via the live status indicator pill in the custom title bar and on the dashboard profile cards.
 - No Redundant Game Paths: Game paths and browse buttons are managed on each game's card in the main window and must NOT be duplicated in Settings.
 - Log Path Visibility: The application logs directory path on disk (%LOCALAPPDATA%\GameServerBlocker\Logs) must always be clearly displayed next to the "Open Logs" button.
 
