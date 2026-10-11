@@ -100,20 +100,20 @@
                 Background="#141722"
                 BorderBrush="{StaticResource CardBorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="32,12,32,12">
+                Padding="24,12,24,12">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Back to Games Button -->
+                <!-- Back to Game Button -->
                 <Button Grid.Column="0"
                         x:Name="BackButton"
                         Click="BackButton_Click"
                         Command="{Binding DataContext.CloseSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                         Style="{StaticResource SecondaryButtonStyle}"
-                        ToolTip="Return to games dashboard"
+                        ToolTip="Return to game dashboard"
                         Padding="14,6"
                         VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -125,7 +125,7 @@
                               StrokeEndLineCap="Round"
                               VerticalAlignment="Center"
                               Margin="0,0,8,0" />
-                        <TextBlock Text="Back to Games"
+                        <TextBlock Text="Back to Game"
                                    FontWeight="SemiBold"
                                    FontSize="12"
                                    VerticalAlignment="Center" />
@@ -133,7 +133,7 @@
                 </Button>
 
                 <!-- Settings Page Title & Subtitle -->
-                <StackPanel Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="Settings"
                                FontSize="16"
                                FontWeight="SemiBold"
@@ -150,8 +150,8 @@
         <ScrollViewer Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="32,20,32,24">
-            <Grid MaxWidth="720" HorizontalAlignment="Left">
+                      Padding="24,18,24,20">
+            <Grid MaxWidth="640" HorizontalAlignment="Left">
                 <TabControl SelectedIndex="{Binding SelectedTabIndex}"
                             Style="{StaticResource MinimalTabControlStyle}">
 
@@ -240,73 +240,75 @@
 
                     <!-- TAB 2: STATUS -->
                     <TabItem Header="Status" Style="{StaticResource MinimalTabItemStyle}">
-                        <ItemsControl ItemsSource="{Binding GameStatuses}" Margin="0,0,4,0">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="{StaticResource CardBackgroundBrush}"
-                                            BorderBrush="{StaticResource CardBorderBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="8"
-                                            Padding="18,16"
-                                            Margin="0,0,0,12">
-                                        <StackPanel>
-                                            <Grid Margin="0,0,0,10">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0"
-                                                           Text="{Binding DisplayName}"
-                                                           FontSize="13"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{StaticResource PrimaryTextBrush}"
-                                                           VerticalAlignment="Center" />
-                                                <Border Grid.Column="1"
-                                                        Visibility="{Binding HasActiveRules, Converter={StaticResource BoolToVisConverter}}"
-                                                        Background="{StaticResource ActiveBadgeBgBrush}"
-                                                        BorderBrush="{StaticResource ActiveBadgeBorderBrush}"
-                                                        BorderThickness="1"
-                                                        CornerRadius="4"
-                                                        Padding="8,2"
-                                                        VerticalAlignment="Center">
-                                                    <TextBlock Text="Active"
-                                                               FontSize="10"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{StaticResource ActiveBadgeTextBrush}" />
-                                                </Border>
-                                            </Grid>
+                        <StackPanel Margin="0,0,4,0">
+                            <!-- Selected Game Status Card -->
+                            <Border Background="{StaticResource CardBackgroundBrush}"
+                                    BorderBrush="{StaticResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="18,16"
+                                    Margin="0,0,0,12">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding SelectedGameStatus.DisplayName, FallbackValue='Game Status'}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <Border Grid.Column="1"
+                                                Visibility="{Binding SelectedGameStatus.HasActiveRules, Converter={StaticResource BoolToVisConverter}}"
+                                                Background="{StaticResource ActiveBadgeBgBrush}"
+                                                BorderBrush="{StaticResource ActiveBadgeBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="4"
+                                                Padding="8,2"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="Active"
+                                                       FontSize="10"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource ActiveBadgeTextBrush}" />
+                                        </Border>
+                                    </Grid>
 
-                                            <Grid Margin="0,2,0,6">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="140" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="Filter:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
-                                                <TextBlock Grid.Column="1" Text="{Binding FilterText}" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
-                                            </Grid>
+                                    <Grid Margin="0,2,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Filter:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SelectedGameStatus.FilterText, FallbackValue='Allow All Servers'}" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
+                                    </Grid>
 
-                                            <Grid Margin="0,2,0,6">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="140" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="Firewall Rules:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
-                                                <TextBlock Grid.Column="1" Text="{Binding FirewallRulesText}" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
-                                            </Grid>
+                                    <Grid Margin="0,2,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Firewall Rules:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SelectedGameStatus.FirewallRulesText, FallbackValue='None'}" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
+                                    </Grid>
 
-                                            <Grid Margin="0,2,0,2">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="140" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="Server List:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
-                                                <TextBlock Grid.Column="1" Text="{Binding ServerListText}" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                                    <Grid Margin="0,2,0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Server List:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SelectedGameStatus.ServerListText, FallbackValue='Ready'}" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Select a game on the left sidebar to view its firewall and server status."
+                                       FontSize="11"
+                                       Foreground="{StaticResource MutedTextBrush}"
+                                       Margin="2,0,0,0" />
+                        </StackPanel>
                     </TabItem>
                 </TabControl>
             </Grid>

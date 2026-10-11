@@ -104,6 +104,12 @@ public partial class DiagnosticsViewModel : ObservableObject
     [ObservableProperty]
     private bool _startMinimized = true;
 
+    [ObservableProperty]
+    private string _selectedGameId = "overwatch";
+
+    [ObservableProperty]
+    private GameStatusItem? _selectedGameStatus;
+
     public ObservableCollection<DiagnosticsInstallationItem> Installations { get; } = new();
     public ObservableCollection<GameDiagnosticsGroup> GameGroups { get; } = new();
     public ObservableCollection<GameStatusItem> GameStatuses { get; } = new();
@@ -185,6 +191,21 @@ public partial class DiagnosticsViewModel : ObservableObject
                 "Ready",
                 false));
         }
+
+        UpdateSelectedGameStatus();
+    }
+
+    public void SetSelectedGame(string gameId)
+    {
+        if (string.IsNullOrWhiteSpace(gameId)) return;
+        SelectedGameId = gameId;
+        UpdateSelectedGameStatus();
+    }
+
+    public void UpdateSelectedGameStatus()
+    {
+        SelectedGameStatus = GameStatuses.FirstOrDefault(g => g.GameId.Equals(SelectedGameId, StringComparison.OrdinalIgnoreCase))
+            ?? GameStatuses.FirstOrDefault();
     }
 
     async partial void OnStartWithWindowsChanged(bool value)
@@ -404,6 +425,8 @@ public partial class DiagnosticsViewModel : ObservableObject
                     listText,
                     ruleCount > 0));
             }
+
+            UpdateSelectedGameStatus();
 
             // 3. Query installations
             Installations.Clear();

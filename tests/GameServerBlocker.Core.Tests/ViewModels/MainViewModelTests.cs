@@ -155,7 +155,8 @@ public class MainViewModelTests
         var deadlockLocator = new GameServerBlocker.Infrastructure.Locators.DeadlockLocator(settings);
         var registry = new GameServerBlocker.Infrastructure.Services.GameRegistry(cloud, locator, deadlockData, deadlockLocator);
 
-        var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics);
+        var diagVm = new DiagnosticsViewModel(firewall, cloud, locator, registry, null, settings);
+        var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics, diagVm);
         return (vm, firewall, locator, cloud, settings, dialog);
     }
 
@@ -494,7 +495,7 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public async Task SelectGame_DeactivatesSettingsView()
+    public async Task SelectGame_WhenInSettings_KeepsSettingsActiveAndUpdatesDiagnostics()
     {
         var (vm, _, _, _, _, _) = CreateSut();
         vm.OpenDiagnostics();
@@ -502,7 +503,9 @@ public class MainViewModelTests
 
         await vm.SelectGameAsync("deadlock");
 
-        Assert.False(vm.IsSettingsViewActive);
+        Assert.True(vm.IsSettingsViewActive);
+        Assert.Equal("deadlock", vm.SelectedGameId);
+        Assert.Equal("deadlock", vm.Diagnostics?.SelectedGameId);
     }
 
     [Fact]

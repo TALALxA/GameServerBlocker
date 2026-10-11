@@ -429,6 +429,17 @@ public class DiagnosticsViewModelTests
         Assert.Equal(0, dlStatus.ActiveRuleCount);
         Assert.False(dlStatus.HasActiveRules);
         Assert.Equal("Up to date (1 server)", dlStatus.ServerListText);
+
+        // Verify SelectedGameStatus defaults to selected game and switches dynamically
+        Assert.NotNull(vm.SelectedGameStatus);
+        Assert.Equal("Overwatch 2", vm.SelectedGameStatus.DisplayName);
+        Assert.Equal("Block Middle East", vm.SelectedGameStatus.FilterText);
+
+        vm.SetSelectedGame("deadlock");
+        Assert.NotNull(vm.SelectedGameStatus);
+        Assert.Equal("Deadlock", vm.SelectedGameStatus.DisplayName);
+        Assert.Equal("Allow All Servers", vm.SelectedGameStatus.FilterText);
+        Assert.Equal("None", vm.SelectedGameStatus.FirewallRulesText);
     }
 
     [Fact]

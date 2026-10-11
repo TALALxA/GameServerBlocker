@@ -148,6 +148,8 @@ public partial class MainViewModel : ObservableObject
             IsOverwatchSelected = targetGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase);
             IsDeadlockSelected = targetGame.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase);
 
+            Diagnostics?.SetSelectedGame(targetGame.Id);
+
             ProfileCards.Clear();
             foreach (var def in targetGame.SupportedProfiles)
             {
@@ -191,8 +193,6 @@ public partial class MainViewModel : ObservableObject
     {
         if (IsBusy) return;
 
-        IsSettingsViewActive = false;
-
         var targetGame = _gameRegistry.GetGame(gameId) ?? _gameRegistry.DefaultGame;
         if (targetGame.Id.Equals(SelectedGameId, StringComparison.OrdinalIgnoreCase) && ProfileCards.Count > 0)
         {
@@ -208,6 +208,8 @@ public partial class MainViewModel : ObservableObject
         IsOverwatchSelected = targetGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase);
         IsDeadlockSelected = targetGame.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase);
 
+        Diagnostics?.SetSelectedGame(targetGame.Id);
+
         ProfileCards.Clear();
         foreach (var def in targetGame.SupportedProfiles)
         {
@@ -218,6 +220,11 @@ public partial class MainViewModel : ObservableObject
 
         await RefreshGameLocationAsync();
         await RefreshActiveProfileAsync();
+
+        if (IsSettingsViewActive && Diagnostics != null)
+        {
+            _ = Diagnostics.LoadDiagnosticsAsync();
+        }
 
         if (ActiveProfile != BlockingProfile.AllowAll && _settingsService.Current.CheckStalenessOnStartup)
         {
@@ -511,6 +518,7 @@ public partial class MainViewModel : ObservableObject
         IsSettingsViewActive = true;
         if (Diagnostics != null)
         {
+            Diagnostics.SetSelectedGame(SelectedGameId);
             _ = Diagnostics.LoadDiagnosticsAsync();
         }
         _diagnosticsDialogService?.ShowDiagnosticsDialog();
