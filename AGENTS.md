@@ -88,17 +88,21 @@ CRITICAL: Every window in this application (both existing windows and any new wi
 - No Redundant Game Paths: Game paths and browse buttons are managed on each game's card in the main window and must NOT be duplicated in Settings.
 - Log Path Visibility: The application logs directory path on disk (%LOCALAPPDATA%\GameServerBlocker\Logs) must always be clearly displayed next to the "Open Logs" button.
 
-## 6. Multi-Game Extensibility
+## 6. Multi-Game Extensibility & Theming
 - Managed through IGameRegistry and GameDefinition.
 - Currently supported games: Overwatch 2 (Google Cloud data feed) and Deadlock (Valve SDR network feed).
 - Adding new games requires registering their GameDefinition, server data feed, and installation locator without disrupting existing game rules.
+- Dynamic Per-Game Accent Theming: Coordinated via ThemeManager and DynamicResource brushes.
+  - Overwatch 2: Primary accent #F06414 (Overwatch Orange).
+  - Deadlock: Primary accent #14B8A6 (Astral Teal).
+  - Switches automatically upon game selection across profile cards, radio indicators, sidebar pills, and action buttons.
 
 ## 7. Character Encoding Rule
 - All source files (.cs, .xaml, .md, .json, etc.) MUST contain 100% pure ASCII characters.
 - Never introduce non-ASCII characters or multibyte UTF-8 sequences. Always use standard ASCII equivalents.
 
 ## 8. Testing & Build Integrity
-- Zero test failures permitted: All unit tests in GameServerBlocker.Core.Tests must pass 100% (currently 172 tests).
+- Zero test failures permitted: All unit tests in GameServerBlocker.Core.Tests must pass 100% (currently 183 tests).
 - All published outputs (publish/) must be refreshed when building or modifying application code.
 
 ## 9. Game Assets & Logo Policy

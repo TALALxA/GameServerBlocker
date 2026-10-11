@@ -181,6 +181,8 @@ public partial class MainViewModel : ObservableObject
             IsOverwatchSelected = targetGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase);
             IsDeadlockSelected = targetGame.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase);
 
+            ThemeManager.ApplyGameTheme(targetGame.Id);
+
             Diagnostics?.SetSelectedGame(targetGame.Id);
 
             ProfileCards.Clear();
@@ -240,6 +242,8 @@ public partial class MainViewModel : ObservableObject
         GameDisplayName = targetGame.DisplayName;
         IsOverwatchSelected = targetGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase);
         IsDeadlockSelected = targetGame.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase);
+
+        ThemeManager.ApplyGameTheme(targetGame.Id);
 
         Diagnostics?.SetSelectedGame(targetGame.Id);
 

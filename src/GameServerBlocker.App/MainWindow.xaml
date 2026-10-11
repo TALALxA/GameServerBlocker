@@ -531,8 +531,8 @@
                                                     <Setter Property="Background" Value="Transparent" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                            <Setter Property="BorderBrush" Value="{StaticResource AccentOrangeBrush}" />
-                                                            <Setter Property="Background" Value="{StaticResource AccentOrangeBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentPrimaryBrush}" />
+                                                            <Setter Property="Background" Value="{DynamicResource AccentPrimaryBrush}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -567,7 +567,7 @@
 
                     <!-- Progress State Text -->
                     <TextBlock Text="{Binding ProgressMessage}"
-                               Foreground="{StaticResource AccentOrangeBrush}"
+                               Foreground="{DynamicResource AccentPrimaryBrush}"
                                FontWeight="SemiBold"
                                FontSize="12"
                                HorizontalAlignment="Center"

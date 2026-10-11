@@ -18,6 +18,12 @@
         <SolidColorBrush x:Key="CardHoverBorderBrush" Color="#3E4661" />
         <SolidColorBrush x:Key="CardSelectedBorderBrush" Color="#F06414" />
 
+        <!-- Dynamic Game Accent Brushes (Defaults to Overwatch Orange, switches dynamically per active game) -->
+        <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#F06414" />
+        <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF771F" />
+        <SolidColorBrush x:Key="AccentPressedBrush" Color="#D4540B" />
+
+        <!-- Backward Compatibility Aliases -->
         <SolidColorBrush x:Key="AccentOrangeBrush" Color="#F06414" />
         <SolidColorBrush x:Key="AccentOrangeHoverBrush" Color="#FF771F" />
         <SolidColorBrush x:Key="AccentOrangePressedBrush" Color="#D4540B" />
@@ -76,7 +82,7 @@
                             </Trigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                 <Setter TargetName="CardBorder" Property="Background" Value="{StaticResource CardSelectedBackgroundBrush}" />
-                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="{StaticResource CardSelectedBorderBrush}" />
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource CardSelectedBorderBrush}" />
                                 <Setter TargetName="CardBorder" Property="BorderThickness" Value="2" />
                             </DataTrigger>
                             <MultiDataTrigger>
@@ -85,7 +91,7 @@
                                     <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
                                 </MultiDataTrigger.Conditions>
                                 <Setter TargetName="CardBorder" Property="Background" Value="#222A42" />
-                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#FF771F" />
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}" />
                             </MultiDataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -95,7 +101,7 @@
 
         <!-- Primary Action Button Style -->
         <Style x:Key="PrimaryActionButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource AccentOrangeBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentPrimaryBrush}" />
             <Setter Property="Foreground" Value="#FFFFFF" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="15" />
@@ -113,10 +119,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{StaticResource AccentOrangeHoverBrush}" />
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource AccentHoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{StaticResource AccentOrangePressedBrush}" />
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource AccentPressedBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="border" Property="Background" Value="{StaticResource AccentDisabledBrush}" />
@@ -227,7 +233,7 @@
         <Style x:Key="ModernProgressBarStyle" TargetType="ProgressBar">
             <Setter Property="Height" Value="4" />
             <Setter Property="Background" Value="#181B26" />
-            <Setter Property="Foreground" Value="{StaticResource AccentOrangeBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentPrimaryBrush}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ProgressBar">
@@ -272,7 +278,7 @@
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Center"
                                         CornerRadius="1.5"
-                                        Background="{StaticResource AccentOrangeBrush}"
+                                        Background="{DynamicResource AccentPrimaryBrush}"
                                         Visibility="Collapsed"
                                         Margin="1,0,0,0" />
 
@@ -440,12 +446,12 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="CheckBorder" Property="BorderBrush" Value="{StaticResource AccentOrangeBrush}" />
+                                <Setter TargetName="CheckBorder" Property="BorderBrush" Value="{DynamicResource AccentPrimaryBrush}" />
                                 <Setter TargetName="CheckBorder" Property="Background" Value="#1C2130" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="CheckBorder" Property="Background" Value="{StaticResource AccentOrangeBrush}" />
-                                <Setter TargetName="CheckBorder" Property="BorderBrush" Value="{StaticResource AccentOrangeBrush}" />
+                                <Setter TargetName="CheckBorder" Property="Background" Value="{DynamicResource AccentPrimaryBrush}" />
+                                <Setter TargetName="CheckBorder" Property="BorderBrush" Value="{DynamicResource AccentPrimaryBrush}" />
                                 <Setter TargetName="CheckMark" Property="Visibility" Value="Visible" />
                             </Trigger>
                             <MultiTrigger>
@@ -453,8 +459,8 @@
                                     <Condition Property="IsChecked" Value="True" />
                                     <Condition Property="IsMouseOver" Value="True" />
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="CheckBorder" Property="Background" Value="{StaticResource AccentOrangeHoverBrush}" />
-                                <Setter TargetName="CheckBorder" Property="BorderBrush" Value="{StaticResource AccentOrangeHoverBrush}" />
+                                <Setter TargetName="CheckBorder" Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+                                <Setter TargetName="CheckBorder" Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}" />
                             </MultiTrigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
