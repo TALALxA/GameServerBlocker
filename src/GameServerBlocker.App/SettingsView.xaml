@@ -25,7 +25,7 @@
                 Background="#141722"
                 BorderBrush="{StaticResource CardBorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="24,12,24,12">
+                Padding="32,12,32,12">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <!-- Left: Settings Page Title & Subtitle -->
@@ -77,8 +77,8 @@
         <ScrollViewer Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="24,20,24,24">
-            <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+                      Padding="32,24,32,28">
+            <StackPanel MaxWidth="680" HorizontalAlignment="Center">
                 <!-- Startup Card -->
                 <Border Background="{StaticResource CardBackgroundBrush}"
                         BorderBrush="{StaticResource CardBorderBrush}"

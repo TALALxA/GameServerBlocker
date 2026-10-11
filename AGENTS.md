@@ -83,6 +83,7 @@ CRITICAL: Every window in this application (both existing windows and any new wi
 - Single-Page Layout:
   - Clean card-based sections: Startup preferences, System Tray behavior, Application Logs, and Application Information.
   - Settings navigation button is located at the bottom of the left navigation sidebar.
+  - Full-Window Workspace: When opened, Settings occupies the entire window workspace (hiding the sidebar) with a dedicated header back button and Escape shortcut.
   - Active firewall filtering state is surfaced directly on the dashboard profile cards.
 - No Redundant Game Paths: Game paths and browse buttons are managed on each game's card in the main window and must NOT be duplicated in Settings.
 - Log Path Visibility: The application logs directory path on disk (%LOCALAPPDATA%\GameServerBlocker\Logs) must always be clearly displayed next to the "Open Logs" button.
