@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\GameServerBlocker.Core\GameServerBlocker.Core.csproj" />
+    <ProjectReference Include="..\GameServerBlocker.Infrastructure\GameServerBlocker.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>GameServerBlocker.Elevated</AssemblyName>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\GameServerBlocker.App\Assets\app.ico</ApplicationIcon>
+    <AssemblyTitle>GameServer Blocker (Service)</AssemblyTitle>
+    <Description>GameServer Blocker Elevated Worker</Description>
+  </PropertyGroup>
+
+</Project>

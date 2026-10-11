@@ -1,0 +1,576 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using GameServerBlocker.App.Services;
+using GameServerBlocker.Core.Interfaces;
+using GameServerBlocker.Core.Models;
+using GameServerBlocker.Infrastructure.Firewall;
+using GameServerBlocker.Infrastructure.Locators;
+using GameServerBlocker.Infrastructure.Services;
+
+namespace GameServerBlocker.App.ViewModels;
+
+/// <summary>
+/// Main ViewModel driving the user interface, multi-game switching (Overwatch 2, Deadlock),
+/// game locator detection, profile selection, transactional firewall updates, and staleness detection.
+/// </summary>
+public partial class MainViewModel : ObservableObject
+{
+    private readonly IFirewallService _firewallService;
+    private readonly IGameRegistry _gameRegistry;
+    private readonly ISettingsService _settingsService;
+    private readonly IFileDialogService _fileDialogService;
+    private readonly IDiagnosticsDialogService? _diagnosticsDialogService;
+    private readonly ILogger<MainViewModel>? _logger;
+
+    public ObservableCollection<ProfileCardViewModel> ProfileCards { get; }
+
+    [ObservableProperty]
+    private GameDefinition _selectedGame;
+
+    [ObservableProperty]
+    private string _selectedGameId = "overwatch";
+
+    [ObservableProperty]
+    private string _gameDisplayName = "Overwatch 2";
+
+    [ObservableProperty]
+    private bool _isOverwatchSelected = true;
+
+    [ObservableProperty]
+    private bool _isDeadlockSelected;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    private BlockingProfile _selectedProfile = BlockingProfile.AllowAll;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    private BlockingProfile _activeProfile = BlockingProfile.AllowAll;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    private bool _isGameReady;
+
+    [ObservableProperty]
+    private string? _gameExecutablePath;
+
+    [ObservableProperty]
+    private string _gameStatusText = "Scanning for game...";
+
+    [ObservableProperty]
+    private string _gamePathTooltip = "Scanning system...";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    private bool _isBusy;
+
+    [ObservableProperty]
+    private string? _progressMessage;
+
+    [ObservableProperty]
+    private string? _statusMessage;
+
+    [ObservableProperty]
+    private bool _hasStatusMessage;
+
+    [ObservableProperty]
+    private string? _errorMessage;
+
+    [ObservableProperty]
+    private bool _hasErrorMessage;
+
+    [ObservableProperty]
+    private bool _isStale;
+
+    [ObservableProperty]
+    private string? _stalenessBannerText;
+
+    public MainViewModel(
+        IFirewallService firewallService,
+        IGameRegistry gameRegistry,
+        ISettingsService settingsService,
+        IFileDialogService fileDialogService,
+        IDiagnosticsDialogService? diagnosticsDialogService = null,
+        ILogger<MainViewModel>? logger = null)
+    {
+        _firewallService = firewallService;
+        _gameRegistry = gameRegistry;
+        _settingsService = settingsService;
+        _fileDialogService = fileDialogService;
+        _diagnosticsDialogService = diagnosticsDialogService;
+        _logger = logger;
+
+        _selectedGame = _gameRegistry.DefaultGame;
+        _selectedGameId = _selectedGame.Id;
+        _gameDisplayName = _selectedGame.DisplayName;
+
+        ProfileCards = new ObservableCollection<ProfileCardViewModel>();
+        foreach (var def in _selectedGame.SupportedProfiles)
+        {
+            ProfileCards.Add(ProfileCardViewModel.FromDefinition(def));
+        }
+    }
+
+    /// <summary>
+    /// Initializes application state on startup.
+    /// Performs startup reconciliation, sets initial selected game, and verifies firewall rules.
+    /// </summary>
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            _logger?.LogInformation("Initializing application state...");
+
+            // 1. Reconcile startup state (clean up orphaned/interrupted rules)
+            await _firewallService.ReconcileStartupStateAsync(cancellationToken);
+
+            // 2. Load settings and select preferred game
+            var settings = await _settingsService.LoadAsync(cancellationToken);
+            var initialGameId = string.IsNullOrWhiteSpace(settings.SelectedGameId) ? "overwatch" : settings.SelectedGameId;
+            var targetGame = _gameRegistry.GetGame(initialGameId) ?? _gameRegistry.DefaultGame;
+
+            SelectedGame = targetGame;
+            SelectedGameId = targetGame.Id;
+            GameDisplayName = targetGame.DisplayName;
+            IsOverwatchSelected = targetGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase);
+            IsDeadlockSelected = targetGame.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase);
+
+            ProfileCards.Clear();
+            foreach (var def in targetGame.SupportedProfiles)
+            {
+                ProfileCards.Add(ProfileCardViewModel.FromDefinition(def));
+            }
+
+            // 3. Locate game executable
+            await RefreshGameLocationAsync(cancellationToken);
+
+            // 4. Detect active firewall profile for this game
+            await RefreshActiveProfileAsync(cancellationToken);
+
+            // 5. Staleness check if a blocking profile is active
+            if (ActiveProfile != BlockingProfile.AllowAll && settings.CheckStalenessOnStartup)
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await CheckStalenessAsync(CancellationToken.None);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger?.LogDebug(ex, "Background staleness check completed with exception.");
+                    }
+                }, CancellationToken.None);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Failed to initialize application state.");
+            ShowError("Failed to initialize application state. Please check logs for details.");
+        }
+    }
+
+    /// <summary>
+    /// Switches the currently active game (e.g. Overwatch 2 vs Deadlock).
+    /// </summary>
+    [RelayCommand]
+    public async Task SelectGameAsync(string gameId)
+    {
+        if (IsBusy) return;
+
+        var targetGame = _gameRegistry.GetGame(gameId) ?? _gameRegistry.DefaultGame;
+        if (targetGame.Id.Equals(SelectedGameId, StringComparison.OrdinalIgnoreCase) && ProfileCards.Count > 0)
+        {
+            return;
+        }
+
+        DismissError();
+        DismissStatus();
+
+        SelectedGame = targetGame;
+        SelectedGameId = targetGame.Id;
+        GameDisplayName = targetGame.DisplayName;
+        IsOverwatchSelected = targetGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase);
+        IsDeadlockSelected = targetGame.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase);
+
+        ProfileCards.Clear();
+        foreach (var def in targetGame.SupportedProfiles)
+        {
+            ProfileCards.Add(ProfileCardViewModel.FromDefinition(def));
+        }
+
+        await _settingsService.UpdateAsync(s => s with { SelectedGameId = targetGame.Id });
+
+        await RefreshGameLocationAsync();
+        await RefreshActiveProfileAsync();
+
+        if (ActiveProfile != BlockingProfile.AllowAll && _settingsService.Current.CheckStalenessOnStartup)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await CheckStalenessAsync(CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogDebug(ex, "Background staleness check completed with exception.");
+                }
+            }, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Evaluates whether the Apply button should be enabled.
+    /// Enabled only when the selected card differs from the active firewall state,
+    /// and game executable is ready (unless selecting Allow All).
+    /// </summary>
+    public bool CanApplySettings()
+    {
+        if (IsBusy)
+            return false;
+
+        if (SelectedProfile == ActiveProfile)
+            return false;
+
+        if (SelectedProfile != BlockingProfile.AllowAll && !IsGameReady)
+            return false;
+
+        return true;
+    }
+
+    [RelayCommand]
+    public void SelectProfile(ProfileCardViewModel? card)
+    {
+        if (card == null || IsBusy)
+            return;
+
+        SelectedProfile = card.Profile;
+        UpdateCardsSelectedState();
+        ApplySettingsCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanApplySettings))]
+    public async Task ApplySettingsAsync()
+    {
+        await ApplyProfileInternalAsync(SelectedProfile, force: false);
+    }
+
+    [RelayCommand]
+    public async Task UpdateStaleSettingsAsync()
+    {
+        if (IsBusy || ActiveProfile == BlockingProfile.AllowAll)
+            return;
+
+        SelectedProfile = ActiveProfile;
+        UpdateCardsSelectedState();
+        await ApplyProfileInternalAsync(ActiveProfile, force: true);
+    }
+
+    private async Task ApplyProfileInternalAsync(BlockingProfile targetProfile, bool force, CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+            return;
+
+        DismissError();
+        DismissStatus();
+        IsBusy = true;
+
+        try
+        {
+            if (targetProfile == BlockingProfile.AllowAll)
+            {
+                ProgressMessage = "Applying settings...";
+                _logger?.LogInformation("Removing firewall blocking rules for {Game}...", SelectedGame.DisplayName);
+
+                var result = await _firewallService.AllowAllServersAsync(GameExecutablePath, cancellationToken);
+                HandleApplyResult(result, targetProfile);
+            }
+            else
+            {
+                if (!IsGameReady || string.IsNullOrWhiteSpace(GameExecutablePath))
+                {
+                    ShowError($"{SelectedGame.DisplayName} wasn't found. Please locate your {SelectedGame.DisplayName} installation.");
+                    return;
+                }
+
+                ProgressMessage = "Retrieving server information...";
+                _logger?.LogInformation("Retrieving server information for {Game} profile {Profile}...", SelectedGame.DisplayName, targetProfile);
+
+                IReadOnlyList<CloudPrefix> targetPrefixes;
+                try
+                {
+                    targetPrefixes = await SelectedGame.DataSource.GetPrefixesForProfileAsync(targetProfile, cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogError(ex, "Failed to retrieve server information for {Game}.", SelectedGame.DisplayName);
+                    ShowError("Couldn't update server information. Please check your Internet connection and try again. No changes were made.");
+                    return;
+                }
+
+                ProgressMessage = "Preparing server settings...";
+                await Task.Delay(50, cancellationToken); // brief visual yield for UI smoothness
+
+                ProgressMessage = "Applying settings...";
+                _logger?.LogInformation("Applying firewall rules for {Game} profile {Profile}...", SelectedGame.DisplayName, targetProfile);
+
+                var result = await _firewallService.ApplyProfileAsync(
+                    targetProfile,
+                    targetPrefixes,
+                    GameExecutablePath,
+                    cancellationToken);
+
+                HandleApplyResult(result, targetProfile);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Unexpected error applying server settings for {Game}.", SelectedGame.DisplayName);
+            ShowError($"Couldn't update {SelectedGame.DisplayName}'s server settings. Your previous settings have been preserved.");
+        }
+        finally
+        {
+            IsBusy = false;
+            ProgressMessage = null;
+            ApplySettingsCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private void HandleApplyResult(FirewallApplyResult result, BlockingProfile targetProfile)
+    {
+        if (result.Success)
+        {
+            ActiveProfile = result.ActiveProfile;
+            SelectedProfile = result.ActiveProfile;
+            UpdateCardsActiveState();
+            UpdateCardsSelectedState();
+
+            IsStale = false;
+            StalenessBannerText = null;
+
+            StatusMessage = GetSuccessMessageForProfile(ActiveProfile);
+            HasStatusMessage = true;
+        }
+        else
+        {
+            if (result.RequiresElevation || result.Message.Contains("Permission was not granted", StringComparison.OrdinalIgnoreCase))
+            {
+                ShowError("Permission was not granted. No changes were made.");
+            }
+            else
+            {
+                ShowError($"Couldn't update {SelectedGame.DisplayName}'s server settings. Your previous settings have been preserved.");
+            }
+        }
+    }
+
+    [RelayCommand]
+    public async Task BrowseGameExecutableAsync()
+    {
+        if (IsBusy)
+            return;
+
+        var selected = _fileDialogService.BrowseForGameExecutable(SelectedGame.DisplayName, SelectedGame.ExecutableName);
+        if (string.IsNullOrWhiteSpace(selected))
+            return;
+
+        if (SelectedGame.Locator.ValidatePath(selected))
+        {
+            var gameLabel = SelectedGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase) ? "Overwatch" : SelectedGame.DisplayName;
+            GameExecutablePath = selected;
+            IsGameReady = true;
+            GameStatusText = $"{gameLabel}: Ready";
+            GamePathTooltip = selected;
+            DismissError();
+
+            await _settingsService.UpdateAsync(s => s.WithGameSettings(SelectedGame.Id, gs => gs with { CustomExecutablePath = selected }));
+            ApplySettingsCommand.NotifyCanExecuteChanged();
+            await RefreshActiveProfileAsync();
+        }
+        else
+        {
+            ShowError($"The selected file is not a valid {Path.GetFileNameWithoutExtension(SelectedGame.ExecutableName)} executable.");
+        }
+    }
+
+    public async Task RefreshGameLocationAsync(CancellationToken cancellationToken = default)
+    {
+        var settings = await _settingsService.LoadAsync(cancellationToken);
+        var gameSettings = settings.GetGameSettings(SelectedGame.Id);
+
+        string? detectedPath = null;
+        if (!string.IsNullOrWhiteSpace(gameSettings.CustomExecutablePath) && File.Exists(gameSettings.CustomExecutablePath))
+        {
+            detectedPath = gameSettings.CustomExecutablePath;
+        }
+        else
+        {
+            detectedPath = await SelectedGame.Locator.LocateExecutableAsync(cancellationToken);
+        }
+
+        var gameLabel = SelectedGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase) ? "Overwatch" : SelectedGame.DisplayName;
+        if (!string.IsNullOrWhiteSpace(detectedPath))
+        {
+            GameExecutablePath = detectedPath;
+            IsGameReady = true;
+            GameStatusText = $"{gameLabel}: Ready";
+            GamePathTooltip = detectedPath;
+        }
+        else
+        {
+            GameExecutablePath = null;
+            IsGameReady = false;
+            GameStatusText = $"{gameLabel} not found";
+            GamePathTooltip = $"Click Browse to locate {SelectedGame.ExecutableName}";
+        }
+
+        ApplySettingsCommand.NotifyCanExecuteChanged();
+    }
+
+    public async Task RefreshActiveProfileAsync(CancellationToken cancellationToken = default)
+    {
+        var detectedProfile = await _firewallService.GetActiveProfileAsync(GameExecutablePath, cancellationToken);
+        ActiveProfile = detectedProfile;
+        SelectedProfile = detectedProfile;
+        UpdateCardsActiveState();
+        UpdateCardsSelectedState();
+        ApplySettingsCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// Checks whether active firewall rules have drifted from the latest published server ranges for the selected game.
+    /// </summary>
+    public async Task CheckStalenessAsync(CancellationToken cancellationToken = default)
+    {
+        if (ActiveProfile == BlockingProfile.AllowAll)
+        {
+            IsStale = false;
+            StalenessBannerText = null;
+            return;
+        }
+
+        try
+        {
+            var feedPrefixes = await SelectedGame.DataSource.GetPrefixesForProfileAsync(ActiveProfile, cancellationToken);
+            var managedRules = await _firewallService.GetManagedRulesAsync(cancellationToken);
+
+            var activeRulesForGame = managedRules
+                .Where(r => r.Metadata?.Profile == ActiveProfile
+                         && r.Enabled
+                         && (string.IsNullOrWhiteSpace(GameExecutablePath) || string.Equals(r.ProgramPath, GameExecutablePath, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+
+            if (activeRulesForGame.Count == 0)
+            {
+                IsStale = true;
+                StalenessBannerText = "Server information has updated.";
+                return;
+            }
+
+            var activeAddresses = string.Join(",", activeRulesForGame.Select(r => r.RemoteAddressesString));
+            var activeNetworks = FirewallAddressNormalizer.ParseRemoteAddresses(activeAddresses);
+
+            var feedNetworks = feedPrefixes.Select(p => p.Network).ToHashSet();
+
+            if (!FirewallAddressNormalizer.AreSetsEqual(activeNetworks, feedNetworks))
+            {
+                IsStale = true;
+                StalenessBannerText = "Server information has updated.";
+            }
+            else
+            {
+                IsStale = false;
+                StalenessBannerText = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Staleness check skipped due to error.");
+        }
+    }
+
+    [RelayCommand]
+    public void OpenDiagnostics()
+    {
+        _diagnosticsDialogService?.ShowDiagnosticsDialog();
+    }
+
+    [RelayCommand]
+    public void OpenLogsFolder()
+    {
+        try
+        {
+            var logDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "GameServerBlocker",
+                "Logs");
+
+            if (!Directory.Exists(logDirectory))
+            {
+                Directory.CreateDirectory(logDirectory);
+            }
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = logDirectory,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Failed to open logs directory.");
+        }
+    }
+
+    [RelayCommand]
+    public void DismissError()
+    {
+        HasErrorMessage = false;
+        ErrorMessage = null;
+    }
+
+    [RelayCommand]
+    public void DismissStatus()
+    {
+        HasStatusMessage = false;
+        StatusMessage = null;
+    }
+
+    private void ShowError(string message)
+    {
+        ErrorMessage = message;
+        HasErrorMessage = true;
+        HasStatusMessage = false;
+        StatusMessage = null;
+    }
+
+    private void UpdateCardsActiveState()
+    {
+        foreach (var card in ProfileCards)
+        {
+            card.IsActive = (card.Profile == ActiveProfile);
+        }
+    }
+
+    private void UpdateCardsSelectedState()
+    {
+        foreach (var card in ProfileCards)
+        {
+            card.IsSelected = (card.Profile == SelectedProfile);
+        }
+    }
+
+    private string GetSuccessMessageForProfile(BlockingProfile profile) => profile switch
+    {
+        BlockingProfile.AllowAll => "All servers are allowed (no active blocks).",
+        BlockingProfile.MiddleEast => $"{SelectedGame.DisplayName}: Middle East servers are now blocked.",
+        BlockingProfile.Asia => $"{SelectedGame.DisplayName}: Asia servers are now blocked.",
+        BlockingProfile.OutsideEurope => $"{SelectedGame.DisplayName}: Europe only (all other regions blocked).",
+        _ => "Settings applied successfully."
+    };
+}

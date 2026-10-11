@@ -1,0 +1,103 @@
+using GameServerBlocker.Core.Interfaces;
+using GameServerBlocker.Core.Models;
+using GameServerBlocker.Infrastructure.Locators;
+using GameServerBlocker.Infrastructure.Services;
+using Xunit;
+
+namespace GameServerBlocker.Core.Tests.Services;
+
+public class GameRegistryTests
+{
+    private class FakeCloudData : ICloudDataService
+    {
+        public string FeedName => "Google Cloud Platform";
+        public CloudFeed? LatestFeed => null;
+        public Task<IReadOnlyList<CloudPrefix>> GetPrefixesAsync(bool forceRefresh = false, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<CloudPrefix>>(Array.Empty<CloudPrefix>());
+        public Task<IReadOnlyList<CloudPrefix>> GetPrefixesForProfileAsync(BlockingProfile profile, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<CloudPrefix>>(Array.Empty<CloudPrefix>());
+    }
+
+    private class FakeOverwatchLocator : IOverwatchLocator, IGameLocator
+    {
+        public Task<IReadOnlyList<OverwatchInstallation>> DetectInstallationsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<OverwatchInstallation>>(Array.Empty<OverwatchInstallation>());
+        public bool ValidatePath(string? path) => true;
+        Task<IReadOnlyList<GameInstallation>> IGameLocator.DetectInstallationsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<GameInstallation>>(Array.Empty<GameInstallation>());
+        public Task<string?> LocateExecutableAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<string?>(null);
+    }
+
+    private class FakeSettings : ISettingsService
+    {
+        public AppSettings Current { get; set; } = new();
+        public Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
+        public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
+        {
+            Current = settings;
+            return Task.CompletedTask;
+        }
+
+        public Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> updateAction, CancellationToken cancellationToken = default)
+        {
+            Current = updateAction(Current);
+            return Task.FromResult(Current);
+        }
+    }
+
+    [Fact]
+    public void GameRegistry_ContainsOverwatchAndDeadlock()
+    {
+        var registry = CreateRegistry();
+
+        Assert.Equal(2, registry.Games.Count);
+        Assert.NotNull(registry.GetGame("overwatch"));
+        Assert.NotNull(registry.GetGame("deadlock"));
+    }
+
+    [Fact]
+    public void DefaultGame_IsOverwatch()
+    {
+        var registry = CreateRegistry();
+
+        Assert.Equal("overwatch", registry.DefaultGame.Id);
+        Assert.Equal("Overwatch 2", registry.DefaultGame.DisplayName);
+    }
+
+    [Fact]
+    public void GetGame_CaseInsensitiveLookup()
+    {
+        var registry = CreateRegistry();
+
+        var overwatch = registry.GetGame("OVERWATCH");
+        var deadlock = registry.GetGame("DeadLock");
+
+        Assert.NotNull(overwatch);
+        Assert.NotNull(deadlock);
+        Assert.Equal("project8.exe", deadlock.ExecutableName);
+        Assert.Equal(1422450u, deadlock.SteamAppId);
+    }
+
+    [Fact]
+    public void GetGame_UnknownGame_ReturnsNull()
+    {
+        var registry = CreateRegistry();
+
+        Assert.Null(registry.GetGame("valorant"));
+        Assert.Null(registry.GetGame(string.Empty));
+    }
+
+    private static GameRegistry CreateRegistry()
+    {
+        var settings = new FakeSettings();
+        var deadlockData = new DeadlockSdrDataService();
+        var deadlockLocator = new DeadlockLocator(settings);
+
+        return new GameRegistry(
+            new FakeCloudData(),
+            new FakeOverwatchLocator(),
+            deadlockData,
+            deadlockLocator);
+    }
+}

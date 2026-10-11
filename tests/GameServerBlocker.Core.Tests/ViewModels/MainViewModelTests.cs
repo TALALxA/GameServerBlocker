@@ -1,0 +1,521 @@
+using System.Net;
+using GameServerBlocker.App.Services;
+using GameServerBlocker.App.ViewModels;
+using GameServerBlocker.Core.Interfaces;
+using GameServerBlocker.Core.Models;
+using Xunit;
+
+namespace GameServerBlocker.Core.Tests.ViewModels;
+
+public class MainViewModelTests
+{
+    private class FakeFirewallService : IFirewallService
+    {
+        public BlockingProfile ActiveProfile { get; set; } = BlockingProfile.AllowAll;
+        public List<InstalledRuleInfo> ManagedRules { get; set; } = new();
+        public FirewallApplyResult? ApplyResultToReturn { get; set; }
+        public bool ReconcileCalled { get; private set; }
+
+        public BlockingProfile? LastAppliedProfile { get; private set; }
+        public IReadOnlyList<CloudPrefix>? LastAppliedPrefixes { get; private set; }
+        public string? LastAppliedExePath { get; private set; }
+
+        public Task<IReadOnlyList<InstalledRuleInfo>> GetManagedRulesAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlyList<InstalledRuleInfo>>(ManagedRules);
+        }
+
+        public Task<BlockingProfile> GetActiveProfileAsync(CancellationToken cancellationToken = default) =>
+            GetActiveProfileAsync(null, cancellationToken);
+
+        public Task<BlockingProfile> GetActiveProfileAsync(string? programPath, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(ActiveProfile);
+        }
+
+        public Task<FirewallApplyResult> ApplyProfileAsync(
+            BlockingProfile profile,
+            IReadOnlyList<CloudPrefix> targetPrefixes,
+            string overwatchExecutablePath,
+            CancellationToken cancellationToken = default)
+        {
+            LastAppliedProfile = profile;
+            LastAppliedPrefixes = targetPrefixes;
+            LastAppliedExePath = overwatchExecutablePath;
+
+            if (ApplyResultToReturn != null)
+                return Task.FromResult(ApplyResultToReturn);
+
+            ActiveProfile = profile;
+            return Task.FromResult(new FirewallApplyResult(true, profile, 2, 0, "Rules applied successfully."));
+        }
+
+        public Task<FirewallApplyResult> AllowAllServersAsync(CancellationToken cancellationToken = default) =>
+            AllowAllServersAsync(null, cancellationToken);
+
+        public Task<FirewallApplyResult> AllowAllServersAsync(string? programPath, CancellationToken cancellationToken = default)
+        {
+            LastAppliedProfile = BlockingProfile.AllowAll;
+
+            if (ApplyResultToReturn != null)
+                return Task.FromResult(ApplyResultToReturn);
+
+            ActiveProfile = BlockingProfile.AllowAll;
+            return Task.FromResult(new FirewallApplyResult(true, BlockingProfile.AllowAll, 0, 2, "All rules removed."));
+        }
+
+        public Task ReconcileStartupStateAsync(CancellationToken cancellationToken = default)
+        {
+            ReconcileCalled = true;
+            return Task.CompletedTask;
+        }
+    }
+
+    private class FakeOverwatchLocator : IOverwatchLocator
+    {
+        public List<OverwatchInstallation> Installations { get; set; } = new();
+        public Func<string?, bool>? ValidateFunc { get; set; }
+
+        public Task<IReadOnlyList<OverwatchInstallation>> DetectInstallationsAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlyList<OverwatchInstallation>>(Installations);
+        }
+
+        public bool ValidatePath(string? path)
+        {
+            return ValidateFunc?.Invoke(path) ?? !string.IsNullOrWhiteSpace(path);
+        }
+    }
+
+    private class FakeCloudDataService : ICloudDataService
+    {
+        public string FeedName { get; set; } = "Google Cloud Platform";
+        public Dictionary<BlockingProfile, IReadOnlyList<CloudPrefix>> ProfilePrefixes { get; set; } = new();
+        public Exception? ExceptionToThrow { get; set; }
+        public CloudFeed? LatestFeed { get; set; }
+
+        public Task<IReadOnlyList<CloudPrefix>> GetPrefixesAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
+        {
+            if (ExceptionToThrow != null) throw ExceptionToThrow;
+            return Task.FromResult<IReadOnlyList<CloudPrefix>>(Array.Empty<CloudPrefix>());
+        }
+
+        public Task<IReadOnlyList<CloudPrefix>> GetPrefixesForProfileAsync(BlockingProfile profile, CancellationToken cancellationToken = default)
+        {
+            if (ExceptionToThrow != null) throw ExceptionToThrow;
+            return Task.FromResult(ProfilePrefixes.GetValueOrDefault(profile, Array.Empty<CloudPrefix>()));
+        }
+    }
+
+    private class FakeSettingsService : ISettingsService
+    {
+        public AppSettings Current { get; set; } = new();
+
+        public Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Current);
+        }
+
+        public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
+        {
+            Current = settings;
+            return Task.CompletedTask;
+        }
+
+        public Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> updateAction, CancellationToken cancellationToken = default)
+        {
+            Current = updateAction(Current);
+            return Task.FromResult(Current);
+        }
+    }
+
+    private class FakeFileDialogService : IFileDialogService
+    {
+        public string? PathToReturn { get; set; }
+
+        public string? BrowseForGameExecutable(string gameDisplayName, string primaryExecutableName) => PathToReturn;
+    }
+
+    private class FakeDiagnosticsDialogService : IDiagnosticsDialogService
+    {
+        public bool ShowCalled { get; private set; }
+        public void ShowDiagnosticsDialog() => ShowCalled = true;
+    }
+
+    private (MainViewModel Vm, FakeFirewallService Firewall, FakeOverwatchLocator Locator, FakeCloudDataService Cloud, FakeSettingsService Settings, FakeFileDialogService Dialog) CreateSut(FakeDiagnosticsDialogService? diagnostics = null)
+    {
+        var firewall = new FakeFirewallService();
+        var locator = new FakeOverwatchLocator();
+        var cloud = new FakeCloudDataService();
+        var settings = new FakeSettingsService();
+        var dialog = new FakeFileDialogService();
+        diagnostics ??= new FakeDiagnosticsDialogService();
+
+        var deadlockData = new GameServerBlocker.Infrastructure.Services.DeadlockSdrDataService();
+        var deadlockLocator = new GameServerBlocker.Infrastructure.Locators.DeadlockLocator(settings);
+        var registry = new GameServerBlocker.Infrastructure.Services.GameRegistry(cloud, locator, deadlockData, deadlockLocator);
+
+        var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics);
+        return (vm, firewall, locator, cloud, settings, dialog);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_DetectsActiveProfileFromFirewall_UpdatesCardsAndSelection()
+    {
+        var (vm, firewall, locator, _, _, _) = CreateSut();
+        firewall.ActiveProfile = BlockingProfile.MiddleEast;
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+
+        await vm.InitializeAsync();
+
+        Assert.True(firewall.ReconcileCalled);
+        Assert.Equal(BlockingProfile.MiddleEast, vm.ActiveProfile);
+        Assert.Equal(BlockingProfile.MiddleEast, vm.SelectedProfile);
+        Assert.True(vm.IsGameReady);
+        Assert.Equal(@"C:\Games\Overwatch\_retail_\Overwatch.exe", vm.GameExecutablePath);
+
+        // Verify card states
+        var meCard = vm.ProfileCards.First(c => c.Profile == BlockingProfile.MiddleEast);
+        Assert.True(meCard.IsActive);
+        Assert.True(meCard.IsSelected);
+
+        var allowAllCard = vm.ProfileCards.First(c => c.Profile == BlockingProfile.AllowAll);
+        Assert.False(allowAllCard.IsActive);
+        Assert.False(allowAllCard.IsSelected);
+
+        // Apply button must be disabled since Selected == Active
+        Assert.False(vm.CanApplySettings());
+    }
+
+    [Fact]
+    public void CanApplySettings_SelectedEqualsActive_ReturnsFalse()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        vm.ActiveProfile = BlockingProfile.AllowAll;
+        vm.SelectedProfile = BlockingProfile.AllowAll;
+        vm.IsGameReady = true;
+
+        Assert.False(vm.CanApplySettings());
+    }
+
+    [Fact]
+    public void CanApplySettings_SelectedDiffersFromActive_OverwatchReady_ReturnsTrue()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        vm.ActiveProfile = BlockingProfile.AllowAll;
+        vm.SelectedProfile = BlockingProfile.MiddleEast;
+        vm.IsGameReady = true;
+
+        Assert.True(vm.CanApplySettings());
+    }
+
+    [Fact]
+    public void CanApplySettings_SelectedDiffersFromActive_OverwatchNotReady_AllowsAllowAllOnly()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        vm.ActiveProfile = BlockingProfile.MiddleEast;
+        vm.IsGameReady = false;
+
+        // Target is AllowAll (clearing rules) -> allowed even if Overwatch not found
+        vm.SelectedProfile = BlockingProfile.AllowAll;
+        Assert.True(vm.CanApplySettings());
+
+        // Target is Asia (blocking) -> disallowed when Overwatch not ready
+        vm.SelectedProfile = BlockingProfile.Asia;
+        Assert.False(vm.CanApplySettings());
+    }
+
+    [Fact]
+    public void CanApplySettings_WhenBusy_ReturnsFalse()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        vm.ActiveProfile = BlockingProfile.AllowAll;
+        vm.SelectedProfile = BlockingProfile.MiddleEast;
+        vm.IsGameReady = true;
+        vm.IsBusy = true;
+
+        Assert.False(vm.CanApplySettings());
+    }
+
+    [Fact]
+    public async Task ApplySettingsAsync_ToBlockingProfile_Success_UpdatesActiveProfileAndShowsStatusMessage()
+    {
+        var (vm, firewall, locator, cloud, settings, _) = CreateSut();
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        var samplePrefix = new CloudPrefix(IPNetwork.Parse("34.166.0.0/16"), "me-central1", "Google Cloud", false);
+        cloud.ProfilePrefixes[BlockingProfile.MiddleEast] = new[] { samplePrefix };
+
+        // Select Middle East card
+        var meCard = vm.ProfileCards.First(c => c.Profile == BlockingProfile.MiddleEast);
+        vm.SelectProfile(meCard);
+
+        Assert.True(vm.CanApplySettings());
+        await vm.ApplySettingsAsync();
+
+        Assert.Equal(BlockingProfile.MiddleEast, vm.ActiveProfile);
+        Assert.Equal(BlockingProfile.MiddleEast, firewall.LastAppliedProfile);
+        Assert.Equal(@"C:\Games\Overwatch\_retail_\Overwatch.exe", firewall.LastAppliedExePath);
+        Assert.True(meCard.IsActive);
+        Assert.True(vm.HasStatusMessage);
+        Assert.Contains("Middle East", vm.StatusMessage);
+        Assert.False(vm.HasErrorMessage);
+        Assert.False(vm.IsBusy);
+        Assert.False(vm.CanApplySettings()); // now disabled because active == selected
+    }
+
+    [Fact]
+    public async Task ApplySettingsAsync_ToAllowAll_Success_ClearsActiveBlocks()
+    {
+        var (vm, firewall, locator, _, _, _) = CreateSut();
+        firewall.ActiveProfile = BlockingProfile.MiddleEast;
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        // Select Allow All
+        var allowAllCard = vm.ProfileCards.First(c => c.Profile == BlockingProfile.AllowAll);
+        vm.SelectProfile(allowAllCard);
+
+        await vm.ApplySettingsAsync();
+
+        Assert.Equal(BlockingProfile.AllowAll, vm.ActiveProfile);
+        Assert.True(allowAllCard.IsActive);
+        Assert.True(vm.HasStatusMessage);
+        Assert.Contains("All servers are allowed", vm.StatusMessage);
+    }
+
+    [Fact]
+    public async Task ApplySettingsAsync_WhenUacDenied_DisplaysUserFriendlyErrorMessageAndPreservesActiveState()
+    {
+        var (vm, firewall, locator, cloud, _, _) = CreateSut();
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        var samplePrefix = new CloudPrefix(IPNetwork.Parse("34.166.0.0/16"), "me-central1", "Google Cloud", false);
+        cloud.ProfilePrefixes[BlockingProfile.MiddleEast] = new[] { samplePrefix };
+
+        // Configure UAC denial result
+        firewall.ApplyResultToReturn = new FirewallApplyResult(
+            Success: false,
+            ActiveProfile: BlockingProfile.AllowAll,
+            RulesCreated: 0,
+            RulesDeleted: 0,
+            Message: "Permission was not granted. No changes were made.",
+            RequiresElevation: true);
+
+        var meCard = vm.ProfileCards.First(c => c.Profile == BlockingProfile.MiddleEast);
+        vm.SelectProfile(meCard);
+
+        await vm.ApplySettingsAsync();
+
+        Assert.True(vm.HasErrorMessage);
+        Assert.Equal("Permission was not granted. No changes were made.", vm.ErrorMessage);
+        Assert.Equal(BlockingProfile.AllowAll, vm.ActiveProfile); // Preserved previous state
+        Assert.False(meCard.IsActive);
+        Assert.False(vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task ApplySettingsAsync_WhenCloudDataFails_DisplaysNetworkErrorMessage()
+    {
+        var (vm, _, locator, cloud, _, _) = CreateSut();
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        cloud.ExceptionToThrow = new HttpRequestException("Network unreachable");
+
+        var asiaCard = vm.ProfileCards.First(c => c.Profile == BlockingProfile.Asia);
+        vm.SelectProfile(asiaCard);
+
+        await vm.ApplySettingsAsync();
+
+        Assert.True(vm.HasErrorMessage);
+        Assert.Contains("Couldn't update server information", vm.ErrorMessage);
+        Assert.Equal(BlockingProfile.AllowAll, vm.ActiveProfile);
+        Assert.False(vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task CheckStalenessAsync_WhenActiveIsAllowAll_ReturnsNotStale()
+    {
+        var (vm, firewall, _, _, _, _) = CreateSut();
+        firewall.ActiveProfile = BlockingProfile.AllowAll;
+        await vm.InitializeAsync();
+
+        await vm.CheckStalenessAsync();
+
+        Assert.False(vm.IsStale);
+        Assert.Null(vm.StalenessBannerText);
+    }
+
+    [Fact]
+    public async Task CheckStalenessAsync_WhenFeedHasNewAddresses_TriggersStalenessBanner()
+    {
+        var (vm, firewall, locator, cloud, _, _) = CreateSut();
+        firewall.ActiveProfile = BlockingProfile.MiddleEast;
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+
+        // Current active rule in firewall has 34.166.0.0/16
+        firewall.ManagedRules.Add(new InstalledRuleInfo(
+            Name: "GameServerBlocker - MiddleEast - Outbound - g1 - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"C:\Games\Overwatch\_retail_\Overwatch.exe",
+            RemoteAddressesString: "34.166.0.0/16",
+            Enabled: true,
+            Description: "[gsb:v1;profile=MiddleEast;gen=g1;chunk=1/1;dir=Out]",
+            Metadata: new FirewallRuleMetadata(BlockingProfile.MiddleEast, "g1", 1, 1, RuleDirection.Outbound)));
+
+        // Cloud feed has updated and published an additional prefix
+        cloud.ProfilePrefixes[BlockingProfile.MiddleEast] = new[]
+        {
+            new CloudPrefix(IPNetwork.Parse("34.166.0.0/16"), "me-central1", "Google Cloud", false),
+            new CloudPrefix(IPNetwork.Parse("35.200.0.0/16"), "me-west1", "Google Cloud", false)
+        };
+
+        await vm.InitializeAsync();
+        await vm.CheckStalenessAsync();
+
+        Assert.True(vm.IsStale);
+        Assert.Equal("Server information has updated.", vm.StalenessBannerText);
+
+        // Updating stale settings should re-apply and clear staleness
+        await vm.UpdateStaleSettingsAsync();
+        Assert.False(vm.IsStale);
+        Assert.Null(vm.StalenessBannerText);
+    }
+
+    [Fact]
+    public async Task CheckStalenessAsync_WhenRulesMatchFeedExactly_ReturnsNotStale()
+    {
+        var (vm, firewall, locator, cloud, _, _) = CreateSut();
+        firewall.ActiveProfile = BlockingProfile.MiddleEast;
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+
+        firewall.ManagedRules.Add(new InstalledRuleInfo(
+            Name: "GameServerBlocker - MiddleEast - Outbound - g1 - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"C:\Games\Overwatch\_retail_\Overwatch.exe",
+            RemoteAddressesString: "34.166.0.0/16",
+            Enabled: true,
+            Description: "[gsb:v1;profile=MiddleEast;gen=g1;chunk=1/1;dir=Out]",
+            Metadata: new FirewallRuleMetadata(BlockingProfile.MiddleEast, "g1", 1, 1, RuleDirection.Outbound)));
+
+        cloud.ProfilePrefixes[BlockingProfile.MiddleEast] = new[]
+        {
+            new CloudPrefix(IPNetwork.Parse("34.166.0.0/16"), "me-central1", "Google Cloud", false)
+        };
+
+        await vm.InitializeAsync();
+        await vm.CheckStalenessAsync();
+
+        Assert.False(vm.IsStale);
+        Assert.Null(vm.StalenessBannerText);
+    }
+
+    [Fact]
+    public async Task BrowseGameExecutableAsync_WithValidPath_UpdatesReadyStatusAndPath()
+    {
+        var (vm, _, locator, _, _, dialog) = CreateSut();
+        dialog.PathToReturn = @"D:\Blizzard\Overwatch\_retail_\Overwatch.exe";
+        locator.ValidateFunc = path => path == @"D:\Blizzard\Overwatch\_retail_\Overwatch.exe";
+
+        await vm.BrowseGameExecutableAsync();
+
+        Assert.True(vm.IsGameReady);
+        Assert.Equal(@"D:\Blizzard\Overwatch\_retail_\Overwatch.exe", vm.GameExecutablePath);
+        Assert.Equal("Overwatch: Ready", vm.GameStatusText);
+        Assert.False(vm.HasErrorMessage);
+    }
+
+    [Fact]
+    public async Task BrowseGameExecutableAsync_WithInvalidPath_ShowsErrorMessage()
+    {
+        var (vm, _, locator, _, _, dialog) = CreateSut();
+        dialog.PathToReturn = @"C:\Windows\notepad.exe";
+        locator.ValidateFunc = path => false;
+
+        await vm.BrowseGameExecutableAsync();
+
+        Assert.False(vm.IsGameReady);
+        Assert.True(vm.HasErrorMessage);
+        Assert.Equal("The selected file is not a valid Overwatch executable.", vm.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task BrowseGameExecutableAsync_WhenCancelled_LeavesStateUnchanged()
+    {
+        var (vm, _, _, _, _, dialog) = CreateSut();
+        dialog.PathToReturn = null; // User clicked Cancel
+
+        await vm.BrowseGameExecutableAsync();
+
+        Assert.False(vm.IsGameReady);
+        Assert.False(vm.HasErrorMessage);
+    }
+
+    [Fact]
+    public void OpenDiagnostics_InvokesDiagnosticsDialogService()
+    {
+        var diagnostics = new FakeDiagnosticsDialogService();
+        var (vm, _, _, _, _, _) = CreateSut(diagnostics);
+
+        vm.OpenDiagnostics();
+
+        Assert.True(diagnostics.ShowCalled);
+    }
+
+    [Fact]
+    public void ProfileCards_ContainsNoTechnicalJargon_AndHasCorrectDescriptions()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+
+        Assert.Equal(4, vm.ProfileCards.Count);
+
+        var allowAll = vm.ProfileCards.First(c => c.Profile == BlockingProfile.AllowAll);
+        Assert.Equal("Allow All Servers", allowAll.Title);
+        Assert.Equal("No regions blocked (default matchmaking)", allowAll.Subtitle);
+
+        var me = vm.ProfileCards.First(c => c.Profile == BlockingProfile.MiddleEast);
+        Assert.Equal("Block Middle East", me.Title);
+        Assert.Equal("Prevents matchmaking on Middle East servers", me.Subtitle);
+        Assert.DoesNotContain("me-*", me.Subtitle);
+
+        var asia = vm.ProfileCards.First(c => c.Profile == BlockingProfile.Asia);
+        Assert.Equal("Block Asia", asia.Title);
+        Assert.Equal("Prevents matchmaking on Asia servers", asia.Subtitle);
+        Assert.DoesNotContain("asia-*", asia.Subtitle);
+        Assert.DoesNotContain("Australia", asia.Subtitle, StringComparison.OrdinalIgnoreCase);
+
+        var outsideEu = vm.ProfileCards.First(c => c.Profile == BlockingProfile.OutsideEurope);
+        Assert.Equal("Europe Only", outsideEu.Title);
+        Assert.Equal("Blocks other regions to force EU matches", outsideEu.Subtitle);
+        Assert.DoesNotContain("regex", outsideEu.Subtitle, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("europe-*", outsideEu.Subtitle, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task SelectGameAsync_SwitchesFromOverwatchToDeadlock_UpdatesStateAndCards()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        Assert.Equal("overwatch", vm.SelectedGameId);
+        Assert.True(vm.IsOverwatchSelected);
+        Assert.False(vm.IsDeadlockSelected);
+
+        await vm.SelectGameAsync("deadlock");
+
+        Assert.Equal("deadlock", vm.SelectedGameId);
+        Assert.False(vm.IsOverwatchSelected);
+        Assert.True(vm.IsDeadlockSelected);
+        Assert.Equal("Deadlock", vm.GameDisplayName);
+        Assert.Equal(4, vm.ProfileCards.Count);
+
+        foreach (var card in vm.ProfileCards)
+        {
+            Assert.DoesNotContain("SDR", card.Title, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("SDR", card.Subtitle, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+}

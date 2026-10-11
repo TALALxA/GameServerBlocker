@@ -1,0 +1,108 @@
+using GameServerBlocker.Core.Interfaces;
+using GameServerBlocker.Core.Models;
+using GameServerBlocker.Infrastructure.Locators;
+
+namespace GameServerBlocker.Infrastructure.Services;
+
+/// <summary>
+/// Registry managing all supported video games and their configurations in GameServer Blocker.
+/// </summary>
+public sealed class GameRegistry : IGameRegistry
+{
+    private readonly List<GameDefinition> _games;
+
+    public GameRegistry(
+        ICloudDataService overwatchDataService,
+        IOverwatchLocator overwatchLocator,
+        DeadlockSdrDataService deadlockDataService,
+        DeadlockLocator deadlockLocator)
+    {
+        var overwatchGameLocator = overwatchLocator is IGameLocator gl
+            ? gl
+            : new OverwatchLocatorAdapter(overwatchLocator);
+
+        var overwatchProfiles = new List<ProfileDefinition>
+        {
+            new(BlockingProfile.AllowAll, "Allow All Servers", "No regions blocked (default matchmaking)"),
+            new(BlockingProfile.MiddleEast, "Block Middle East", "Prevents matchmaking on Middle East servers"),
+            new(BlockingProfile.Asia, "Block Asia", "Prevents matchmaking on Asia servers"),
+            new(BlockingProfile.OutsideEurope, "Europe Only", "Blocks other regions to force EU matches")
+        };
+
+        var deadlockProfiles = new List<ProfileDefinition>
+        {
+            new(BlockingProfile.AllowAll, "Allow All Servers", "No regions blocked (default matchmaking)"),
+            new(BlockingProfile.MiddleEast, "Block Middle East", "Prevents matchmaking on Middle East servers"),
+            new(BlockingProfile.Asia, "Block Asia", "Prevents matchmaking on Asia servers"),
+            new(BlockingProfile.OutsideEurope, "Europe Only", "Blocks other regions to force EU matches")
+        };
+
+        _games = new List<GameDefinition>
+        {
+            new(
+                Id: "overwatch",
+                DisplayName: "Overwatch 2",
+                ExecutableName: "Overwatch.exe",
+                SteamAppId: 2357570,
+                SupportedProfiles: overwatchProfiles,
+                DataSource: overwatchDataService,
+                Locator: overwatchGameLocator),
+
+            new(
+                Id: "deadlock",
+                DisplayName: "Deadlock",
+                ExecutableName: "project8.exe",
+                SteamAppId: 1422450,
+                SupportedProfiles: deadlockProfiles,
+                DataSource: deadlockDataService,
+                Locator: deadlockLocator)
+        };
+    }
+
+    /// <summary>
+    /// Gets all registered games supported by the application.
+    /// </summary>
+    public IReadOnlyList<GameDefinition> Games => _games;
+
+    /// <summary>
+    /// Gets the default fallback game (Overwatch 2).
+    /// </summary>
+    public GameDefinition DefaultGame => _games[0];
+
+    /// <summary>
+    /// Retrieves a game definition by its unique identifier (e.g., "overwatch", "deadlock").
+    /// </summary>
+    public GameDefinition? GetGame(string gameId)
+    {
+        if (string.IsNullOrWhiteSpace(gameId)) return null;
+        return _games.FirstOrDefault(g => g.Id.Equals(gameId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private sealed class OverwatchLocatorAdapter : IGameLocator
+    {
+        private readonly IOverwatchLocator _inner;
+
+        public OverwatchLocatorAdapter(IOverwatchLocator inner)
+        {
+            _inner = inner;
+        }
+
+        public async Task<IReadOnlyList<GameInstallation>> DetectInstallationsAsync(CancellationToken cancellationToken = default)
+        {
+            var list = await _inner.DetectInstallationsAsync(cancellationToken);
+            return list.Select(i => new GameInstallation(
+                i.ExecutablePath,
+                (GameInstallSource)i.Source,
+                i.DisplayName,
+                i.Exists)).ToList();
+        }
+
+        public async Task<string?> LocateExecutableAsync(CancellationToken cancellationToken = default)
+        {
+            var list = await DetectInstallationsAsync(cancellationToken);
+            return list.FirstOrDefault(i => i.Exists)?.ExecutablePath;
+        }
+
+        public bool ValidatePath(string? path) => _inner.ValidatePath(path);
+    }
+}

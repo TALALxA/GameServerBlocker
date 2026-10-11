@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GameServerBlocker.App/GameServerBlocker.App.csproj" />
+    <Project Path="src/GameServerBlocker.Core/GameServerBlocker.Core.csproj" />
+    <Project Path="src/GameServerBlocker.Elevated/GameServerBlocker.Elevated.csproj" />
+    <Project Path="src/GameServerBlocker.Infrastructure/GameServerBlocker.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GameServerBlocker.Core.Tests/GameServerBlocker.Core.Tests.csproj" />
+  </Folder>
+</Solution>

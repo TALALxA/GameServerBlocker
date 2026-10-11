@@ -1,0 +1,26 @@
+# Auto detect text files and perform LF to CRLF normalization on Windows
+* text=auto eol=crlf
+
+# Source and configuration files
+*.cs text eol=crlf diff=csharp
+*.xaml text eol=crlf
+*.csproj text eol=crlf
+*.props text eol=crlf
+*.targets text eol=crlf
+*.sln text eol=crlf
+*.slnx text eol=crlf
+*.manifest text eol=crlf
+*.json text eol=crlf
+*.md text eol=crlf
+*.txt text eol=crlf
+.gitignore text eol=crlf
+.gitattributes text eol=crlf
+
+# Binary assets
+*.ico binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.dll binary
+*.exe binary
+*.pdb binary

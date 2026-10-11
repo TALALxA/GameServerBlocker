@@ -1,0 +1,397 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Net.Sockets;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using GameServerBlocker.Core.Interfaces;
+using GameServerBlocker.Core.Models;
+using GameServerBlocker.Infrastructure.Firewall;
+
+namespace GameServerBlocker.App.ViewModels;
+
+public record DiagnosticsInstallationItem(
+    string Path,
+    string SourceDescription,
+    bool Exists);
+
+public record GameDiagnosticsGroup(
+    string GameId,
+    string DisplayName,
+    string ExecutableName,
+    bool IsDetected,
+    string ActiveExecutablePath,
+    IReadOnlyList<DiagnosticsInstallationItem> Installations);
+
+/// <summary>
+/// ViewModel driving the Diagnostics & Advanced technical view.
+/// </summary>
+public partial class DiagnosticsViewModel : ObservableObject
+{
+    private readonly IFirewallService _firewallService;
+    private readonly ICloudDataService _cloudDataService;
+    private readonly IOverwatchLocator _overwatchLocator;
+    private readonly IGameRegistry? _gameRegistry;
+    private readonly ILogger<DiagnosticsViewModel>? _logger;
+
+    [ObservableProperty]
+    private bool _isLoading;
+
+    [ObservableProperty]
+    private int _selectedTabIndex = 0;
+
+    [ObservableProperty]
+    private string _activeProfileText = "Detecting...";
+
+    [ObservableProperty]
+    private string _activeGenerationId = "None";
+
+    [ObservableProperty]
+    private int _activeRuleCount;
+
+    [ObservableProperty]
+    private string _activeRuleCountText = "None";
+
+    [ObservableProperty]
+    private string _overwatchStatusText = "Up to date";
+
+    [ObservableProperty]
+    private string _deadlockStatusText = "Up to date";
+
+    [ObservableProperty]
+    private int _blockedIpv4SubnetCount;
+
+    [ObservableProperty]
+    private int _blockedIpv6SubnetCount;
+
+    [ObservableProperty]
+    private string _cloudSyncToken = "Not fetched yet";
+
+    [ObservableProperty]
+    private string _cloudFeedTimestamp = "Not yet fetched";
+
+    [ObservableProperty]
+    private string _cloudRetrievalTime = "Not yet fetched";
+
+    [ObservableProperty]
+    private int _cloudTotalPrefixes;
+
+    [ObservableProperty]
+    private string _deadlockSyncToken = "Not fetched yet";
+
+    [ObservableProperty]
+    private int _deadlockTotalPrefixes;
+
+    [ObservableProperty]
+    private string _logsDirectory = string.Empty;
+
+    [ObservableProperty]
+    private bool _startWithWindows;
+
+    [ObservableProperty]
+    private bool _minimizeToTrayOnClose = true;
+
+    [ObservableProperty]
+    private bool _startMinimized = true;
+
+    public ObservableCollection<DiagnosticsInstallationItem> Installations { get; } = new();
+    public ObservableCollection<GameDiagnosticsGroup> GameGroups { get; } = new();
+
+    private readonly IStartupService? _startupService;
+    private readonly ISettingsService? _settingsService;
+
+    public DiagnosticsViewModel(
+        IFirewallService firewallService,
+        ICloudDataService cloudDataService,
+        IOverwatchLocator overwatchLocator,
+        ILogger<DiagnosticsViewModel>? logger = null)
+        : this(firewallService, cloudDataService, overwatchLocator, null, null, null, logger)
+    {
+    }
+
+    public DiagnosticsViewModel(
+        IFirewallService firewallService,
+        ICloudDataService cloudDataService,
+        IOverwatchLocator overwatchLocator,
+        IGameRegistry? gameRegistry,
+        ILogger<DiagnosticsViewModel>? logger = null)
+        : this(firewallService, cloudDataService, overwatchLocator, gameRegistry, null, null, logger)
+    {
+    }
+
+    public DiagnosticsViewModel(
+        IFirewallService firewallService,
+        ICloudDataService cloudDataService,
+        IOverwatchLocator overwatchLocator,
+        IGameRegistry? gameRegistry,
+        IStartupService? startupService,
+        ISettingsService? settingsService,
+        ILogger<DiagnosticsViewModel>? logger = null)
+    {
+        _firewallService = firewallService;
+        _cloudDataService = cloudDataService;
+        _overwatchLocator = overwatchLocator;
+        _gameRegistry = gameRegistry;
+        _startupService = startupService;
+        _settingsService = settingsService;
+        _logger = logger;
+
+        LogsDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GameServerBlocker",
+            "Logs");
+
+        if (_settingsService != null)
+        {
+            var s = _settingsService.Current;
+            _startWithWindows = _startupService?.IsStartWithWindowsEnabled() ?? s.StartWithWindows;
+            _minimizeToTrayOnClose = s.MinimizeToTrayOnClose;
+            _startMinimized = s.StartMinimized;
+        }
+    }
+
+    async partial void OnStartWithWindowsChanged(bool value)
+    {
+        _startupService?.SetStartWithWindows(value, startMinimized: StartMinimized);
+        if (_settingsService != null)
+        {
+            await _settingsService.UpdateAsync(s => s with { StartWithWindows = value });
+        }
+    }
+
+    async partial void OnMinimizeToTrayOnCloseChanged(bool value)
+    {
+        if (_settingsService != null)
+        {
+            await _settingsService.UpdateAsync(s => s with { MinimizeToTrayOnClose = value });
+        }
+    }
+
+    async partial void OnStartMinimizedChanged(bool value)
+    {
+        if (StartWithWindows)
+        {
+            _startupService?.SetStartWithWindows(true, startMinimized: value);
+        }
+        if (_settingsService != null)
+        {
+            await _settingsService.UpdateAsync(s => s with { StartMinimized = value });
+        }
+    }
+
+    /// <summary>
+    /// Loads or refreshes technical diagnostic metrics.
+    /// </summary>
+    [RelayCommand]
+    public async Task LoadDiagnosticsAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            // 1. Query Firewall State
+            var activeProfile = await _firewallService.GetActiveProfileAsync();
+            ActiveProfileText = activeProfile switch
+            {
+                BlockingProfile.AllowAll => "Allow All Servers",
+                BlockingProfile.MiddleEast => "Block Middle East",
+                BlockingProfile.Asia => "Block Asia",
+                BlockingProfile.OutsideEurope => "Europe Only",
+                _ => activeProfile.ToString()
+            };
+
+            var rules = await _firewallService.GetManagedRulesAsync();
+            var activeRules = rules.Where(r => r.Enabled && r.Metadata != null).ToList();
+
+            ActiveRuleCount = activeRules.Count;
+            ActiveRuleCountText = activeRules.Count > 0 ? $"{activeRules.Count} Active" : "None";
+            ActiveGenerationId = activeRules.FirstOrDefault()?.Metadata?.GenerationId ?? "None (Allow All Servers)";
+
+            // Calculate IPv4 and IPv6 subnet counts from active rules
+            var activeAddresses = string.Join(",", activeRules.Select(r => r.RemoteAddressesString));
+            var networks = FirewallAddressNormalizer.ParseRemoteAddresses(activeAddresses);
+
+            int v4 = 0, v6 = 0;
+            foreach (var net in networks)
+            {
+                if (net.BaseAddress.AddressFamily == AddressFamily.InterNetwork)
+                    v4++;
+                else if (net.BaseAddress.AddressFamily == AddressFamily.InterNetworkV6)
+                    v6++;
+            }
+            BlockedIpv4SubnetCount = v4;
+            BlockedIpv6SubnetCount = v6;
+
+            // 2. Query Google Cloud feed metadata
+            var feed = _cloudDataService.LatestFeed;
+            OverwatchStatusText = feed != null ? "Up to date" : "Ready";
+            if (feed != null)
+            {
+                CloudSyncToken = feed.SyncToken;
+                CloudFeedTimestamp = feed.CreationTime;
+                CloudRetrievalTime = feed.RetrievedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+                CloudTotalPrefixes = feed.Prefixes.Count;
+            }
+            else
+            {
+                CloudSyncToken = "Not fetched yet";
+                CloudFeedTimestamp = "-";
+                CloudRetrievalTime = "-";
+                CloudTotalPrefixes = 0;
+            }
+
+            // 2b. Query Deadlock SDR feed metadata
+            if (_gameRegistry != null)
+            {
+                var deadlockGame = _gameRegistry.GetGame("deadlock");
+                var dlFeed = deadlockGame?.DataSource.LatestFeed;
+                DeadlockStatusText = dlFeed != null ? "Up to date" : "Ready";
+                if (dlFeed != null)
+                {
+                    DeadlockSyncToken = dlFeed.SyncToken;
+                    DeadlockTotalPrefixes = dlFeed.Prefixes.Count;
+                }
+                else
+                {
+                    DeadlockSyncToken = "Not fetched yet";
+                    DeadlockTotalPrefixes = 0;
+                }
+            }
+            else
+            {
+                DeadlockStatusText = "Ready";
+            }
+
+            // 3. Query installations
+            Installations.Clear();
+            GameGroups.Clear();
+
+            if (_gameRegistry != null)
+            {
+                foreach (var game in _gameRegistry.Games)
+                {
+                    var detectedInstalls = await game.Locator.DetectInstallationsAsync();
+                    var groupItems = new List<DiagnosticsInstallationItem>();
+
+                    foreach (var inst in detectedInstalls)
+                    {
+                        var sourceText = inst.Source switch
+                        {
+                            GameInstallSource.BattleNetRegistry => $"{game.DisplayName} (Battle.net)",
+                            GameInstallSource.SteamLibrary => $"{game.DisplayName} (Steam)",
+                            GameInstallSource.RunningProcess => $"{game.DisplayName} (Running)",
+                            GameInstallSource.DefaultDirectory => $"{game.DisplayName} (Default)",
+                            GameInstallSource.CustomBrowse => $"{game.DisplayName} (Custom)",
+                            _ => $"{game.DisplayName} ({inst.Source})"
+                        };
+
+                        var item = new DiagnosticsInstallationItem(
+                            inst.ExecutablePath,
+                            sourceText,
+                            inst.Exists);
+
+                        Installations.Add(item);
+                        groupItems.Add(item);
+                    }
+
+                    var customPath = _settingsService?.Current.GetGameSettings(game.Id).CustomExecutablePath;
+                    var activePath = !string.IsNullOrWhiteSpace(customPath)
+                        ? customPath
+                        : (groupItems.FirstOrDefault()?.Path ?? "Not Detected");
+
+                    bool isDetected = groupItems.Count > 0 || !string.IsNullOrWhiteSpace(customPath);
+
+                    GameGroups.Add(new GameDiagnosticsGroup(
+                        game.Id,
+                        game.DisplayName,
+                        game.ExecutableName,
+                        isDetected,
+                        activePath,
+                        groupItems));
+                }
+            }
+            else
+            {
+                var detected = await _overwatchLocator.DetectInstallationsAsync();
+                var groupItems = new List<DiagnosticsInstallationItem>();
+
+                foreach (var inst in detected)
+                {
+                    var sourceText = inst.Source switch
+                    {
+                        OverwatchInstallSource.BattleNetRegistry => "Battle.net Registry",
+                        OverwatchInstallSource.SteamLibrary => "Steam Library",
+                        OverwatchInstallSource.RunningProcess => "Running Process",
+                        OverwatchInstallSource.DefaultDirectory => "Default Directory",
+                        OverwatchInstallSource.CustomBrowse => "User Browsed",
+                        _ => inst.Source.ToString()
+                    };
+
+                    var item = new DiagnosticsInstallationItem(
+                        inst.ExecutablePath,
+                        sourceText,
+                        inst.Exists);
+
+                    Installations.Add(item);
+                    groupItems.Add(item);
+                }
+
+                var customPath = _settingsService?.Current.GetGameSettings("overwatch").CustomExecutablePath;
+                var activePath = !string.IsNullOrWhiteSpace(customPath)
+                    ? customPath
+                    : (groupItems.FirstOrDefault()?.Path ?? "Not Detected");
+
+                bool isDetected = groupItems.Count > 0 || !string.IsNullOrWhiteSpace(customPath);
+
+                GameGroups.Add(new GameDiagnosticsGroup(
+                    "overwatch",
+                    "Overwatch 2",
+                    "Overwatch.exe",
+                    isDetected,
+                    activePath,
+                    groupItems));
+            }
+
+            // 4. Synchronize startup & tray preferences
+            if (_startupService != null)
+            {
+                StartWithWindows = _startupService.IsStartWithWindowsEnabled();
+            }
+            if (_settingsService != null)
+            {
+                MinimizeToTrayOnClose = _settingsService.Current.MinimizeToTrayOnClose;
+                StartMinimized = _settingsService.Current.StartMinimized;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Failed to load diagnostics.");
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    public void OpenLogsFolder()
+    {
+        try
+        {
+            if (!Directory.Exists(LogsDirectory))
+            {
+                Directory.CreateDirectory(LogsDirectory);
+            }
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = LogsDirectory,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Failed to open logs directory.");
+        }
+    }
+}

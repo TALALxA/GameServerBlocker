@@ -1,0 +1,546 @@
+<Window x:Class="GameServerBlocker.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:GameServerBlocker.App.ViewModels"
+        mc:Ignorable="d"
+        Title="GameServer Blocker"
+        Height="680" Width="820"
+        MinHeight="620" MinWidth="740"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        Icon="Assets/app.ico"
+        Background="{StaticResource WindowBackgroundBrush}"
+        Foreground="{StaticResource PrimaryTextBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI, sans-serif"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True"
+        d:DataContext="{d:DesignInstance vm:MainViewModel}">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="36"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0" />
+    </WindowChrome.WindowChrome>
+
+    <Border x:Name="RootBorder"
+            BorderBrush="{StaticResource CardBorderBrush}"
+            BorderThickness="1"
+            Background="{StaticResource WindowBackgroundBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <!-- Row 0: Custom Title Bar -->
+                <RowDefinition Height="36" />
+                <!-- Row 1: Window Content Area -->
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- CUSTOM TITLE BAR -->
+            <Grid Grid.Row="0" Background="#141722">
+                <Grid.ColumnDefinitions>
+                    <!-- Left: App Branding (draggable caption area) -->
+                    <ColumnDefinition Width="*" />
+                    <!-- Right: Utility Actions & Caption Buttons -->
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Branding Area -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <TextBlock Text="GameServer Blocker"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PrimaryTextBrush}"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="v1.0.0"
+                               FontSize="10"
+                               Foreground="{StaticResource MutedTextBrush}"
+                               VerticalAlignment="Center"
+                               Margin="8,1,0,0" />
+                </StackPanel>
+
+                <!-- Right Utility Area -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch">
+                    <!-- Settings Action Button -->
+                    <Button Content="Settings"
+                            Command="{Binding OpenDiagnosticsCommand}"
+                            Style="{StaticResource TitleBarActionButtonStyle}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="Settings"
+                            VerticalAlignment="Center"
+                            Margin="0,0,8,0" />
+
+                    <!-- Divider -->
+                    <Rectangle Width="1" Height="16" Fill="#282D3F" Margin="0,0,6,0" VerticalAlignment="Center" />
+
+                    <!-- Minimize Button -->
+                    <Button x:Name="MinimizeButton"
+                            Click="MinimizeButton_Click"
+                            Style="{StaticResource CaptionButtonStyle}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="Minimize">
+                        <Rectangle Width="10" Height="1" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                    </Button>
+
+                    <!-- Maximize Button -->
+                    <Button x:Name="MaximizeButton"
+                            Click="MaximizeButton_Click"
+                            Style="{StaticResource CaptionButtonStyle}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="Maximize">
+                        <Grid Width="10" Height="10">
+                            <Path x:Name="MaximizeIcon"
+                                  Data="M 0,0 L 10,0 L 10,10 L 0,10 Z"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1"
+                                  Fill="Transparent"
+                                  Width="10" Height="10" />
+                            <Path x:Name="RestoreIcon"
+                                  Visibility="Collapsed"
+                                  Data="M 2,0 L 10,0 L 10,8 L 8,8 L 8,10 L 0,10 L 0,2 L 2,2 Z M 2,2 L 8,2 L 8,8 M 0,4 L 6,4 L 6,10"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1"
+                                  Fill="Transparent"
+                                  Width="10" Height="10" />
+                        </Grid>
+                    </Button>
+
+                    <!-- Close Button -->
+                    <Button x:Name="CloseButton"
+                            Click="CloseButton_Click"
+                            Style="{StaticResource CloseCaptionButtonStyle}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="Close">
+                        <Path Data="M 0,0 L 10,10 M 10,0 L 0,10"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.2"
+                              Width="10" Height="10" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- MAIN APPLICATION CONTENT WITH LEFT SIDEBAR -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <!-- Column 0: Left Game Navigation Sidebar (180px) -->
+                    <ColumnDefinition Width="180" />
+                    <!-- Column 1: Main Game Content Area -->
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- LEFT NAVIGATION SIDEBAR -->
+                <Border Grid.Column="0"
+                        Background="#0F121C"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="0,0,1,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <!-- Row 0: Section Title ("Select a game") -->
+                            <RowDefinition Height="Auto" />
+                            <!-- Row 1: Game List -->
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Section Title: Select a game -->
+                        <TextBlock Grid.Row="0"
+                                   Text="Select a game"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   Margin="16,16,16,12" />
+
+                        <!-- Game Buttons -->
+                        <StackPanel Grid.Row="1" Margin="8,0,8,0">
+                            <!-- Overwatch Tab -->
+                            <Button Command="{Binding SelectGameCommand}"
+                                    CommandParameter="overwatch"
+                                    ToolTip="Overwatch"
+                                    Margin="0,0,0,6">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GameSidebarButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOverwatchSelected}" Value="True">
+                                                <Setter Property="Tag" Value="Active" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Overwatch Game Logo with rounded corners -->
+                                    <Border Grid.Column="0"
+                                            Width="28" Height="28"
+                                            CornerRadius="6"
+                                            Background="#141923"
+                                            BorderBrush="#2A334A"
+                                            BorderThickness="1"
+                                            VerticalAlignment="Center">
+                                        <Image Source="Assets/overwatch.png"
+                                               Width="20" Height="20"
+                                               Stretch="Uniform"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Border>
+
+                                    <!-- Full Game Name -->
+                                    <TextBlock Grid.Column="1"
+                                               Text="Overwatch"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                               VerticalAlignment="Center"
+                                               Margin="10,0,0,0" />
+                                </Grid>
+                            </Button>
+
+                            <!-- Deadlock Tab -->
+                            <Button Command="{Binding SelectGameCommand}"
+                                    CommandParameter="deadlock"
+                                    ToolTip="Deadlock"
+                                    Margin="0,0,0,6">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GameSidebarButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDeadlockSelected}" Value="True">
+                                                <Setter Property="Tag" Value="Active" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Deadlock Game Logo with rounded corners -->
+                                    <Border Grid.Column="0"
+                                            Width="28" Height="28"
+                                            CornerRadius="6"
+                                            Background="#141923"
+                                            BorderBrush="#2A334A"
+                                            BorderThickness="1"
+                                            VerticalAlignment="Center">
+                                        <Image Source="Assets/deadlock.png"
+                                               Width="20" Height="20"
+                                               Stretch="Uniform"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Border>
+
+                                    <!-- Full Game Name -->
+                                    <TextBlock Grid.Column="1"
+                                               Text="Deadlock"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                               VerticalAlignment="Center"
+                                               Margin="10,0,0,0" />
+                                </Grid>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- MAIN GAME CONTENT (Column 1) -->
+                <Grid Grid.Column="1" Margin="24,18,24,22">
+                    <Grid.RowDefinitions>
+                        <!-- Row 0: Game Header & Executable Status -->
+                        <RowDefinition Height="Auto" />
+                        <!-- Row 1: Notification & Feedback Banners -->
+                        <RowDefinition Height="Auto" />
+                        <!-- Row 2: Preference section label -->
+                        <RowDefinition Height="Auto" />
+                        <!-- Row 3: 4 Option Cards -->
+                        <RowDefinition Height="*" />
+                        <!-- Row 4: Action button & progress area -->
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- HEADER AREA (Game Path & Status) -->
+                    <Grid Grid.Row="0" Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Installation Path (Left) -->
+                        <DockPanel Grid.Column="0"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,14,0"
+                                   ToolTip="{Binding GamePathTooltip}"
+                                   LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="Path:"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"
+                                       Foreground="{StaticResource MutedTextBrush}" />
+
+                            <!-- Path when detected -->
+                            <TextBlock Text="{Binding GameExecutablePath}"
+                                       TextTrimming="CharacterEllipsis"
+                                       FontSize="11"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       VerticalAlignment="Center"
+                                       Visibility="{Binding IsGameReady, Converter={StaticResource BoolToVisConverter}}" />
+
+                            <!-- Text when not detected -->
+                            <TextBlock Text="No installation detected"
+                                       FontStyle="Italic"
+                                       FontSize="11"
+                                       Foreground="{StaticResource MutedTextBrush}"
+                                       VerticalAlignment="Center"
+                                       Visibility="{Binding IsGameReady, Converter={StaticResource InverseBoolToVisConverter}}" />
+                        </DockPanel>
+
+                        <!-- Detection Status Pill (Right) -->
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- Ready State Pill -->
+                            <Border Background="#0B261D"
+                                    BorderBrush="#10B981"
+                                    BorderThickness="1"
+                                    CornerRadius="14"
+                                    Padding="10,4"
+                                    ToolTip="{Binding GamePathTooltip}"
+                                    Visibility="{Binding IsGameReady, Converter={StaticResource BoolToVisConverter}}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding GameStatusText}"
+                                               Foreground="#34D399"
+                                               FontWeight="SemiBold"
+                                               FontSize="11" />
+                                    <Button Content="Change"
+                                            Command="{Binding BrowseGameExecutableCommand}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Margin="8,0,0,0"
+                                            Padding="6,2"
+                                            FontSize="10" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Not Found State Pill -->
+                            <Border Background="#281A0B"
+                                    BorderBrush="#F59E0B"
+                                    BorderThickness="1"
+                                    CornerRadius="14"
+                                    Padding="10,4"
+                                    ToolTip="{Binding GamePathTooltip}"
+                                    Visibility="{Binding IsGameReady, Converter={StaticResource InverseBoolToVisConverter}}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding GameStatusText}"
+                                               Foreground="#FBBF24"
+                                               FontWeight="SemiBold"
+                                               FontSize="11" />
+                                    <Button Content="Browse..."
+                                            Command="{Binding BrowseGameExecutableCommand}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Margin="8,0,0,0"
+                                            Padding="8,2"
+                                            FontSize="10" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                <!-- NOTIFICATION / FEEDBACK BANNERS -->
+                <StackPanel Grid.Row="1" Margin="0,0,0,12">
+                    <!-- Staleness Notification Banner -->
+                    <Border Background="{StaticResource WarningBgBrush}"
+                            BorderBrush="{StaticResource WarningBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Margin="0,0,0,8"
+                            Visibility="{Binding IsStale, Converter={StaticResource BoolToVisConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Server information has updated."
+                                           Foreground="{StaticResource WarningTextBrush}"
+                                           FontWeight="SemiBold"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Content="Update Settings"
+                                    Command="{Binding UpdateStaleSettingsCommand}"
+                                    Style="{StaticResource AmberActionButtonStyle}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Error Banner -->
+                    <Border Background="{StaticResource ErrorBgBrush}"
+                            BorderBrush="{StaticResource ErrorBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Margin="0,0,0,8"
+                            Visibility="{Binding HasErrorMessage, Converter={StaticResource BoolToVisConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="[!] " FontSize="12" FontWeight="Bold" Foreground="{StaticResource ErrorTextBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding ErrorMessage}"
+                                       Foreground="{StaticResource ErrorTextBrush}"
+                                       FontWeight="Medium"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       Margin="4,0,8,0" />
+                            <Button Grid.Column="2"
+                                    Content="X"
+                                    Command="{Binding DismissErrorCommand}"
+                                    Style="{StaticResource DismissButtonStyle}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Success / Active Status Banner -->
+                    <Border Background="{StaticResource SuccessBgBrush}"
+                            BorderBrush="{StaticResource SuccessBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Margin="0,0,0,8"
+                            Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVisConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding StatusMessage}"
+                                       Foreground="{StaticResource SuccessTextBrush}"
+                                       FontWeight="SemiBold"
+                                       FontSize="12"
+                                       VerticalAlignment="Center" />
+                            <Button Grid.Column="1"
+                                    Content="X"
+                                    Command="{Binding DismissStatusCommand}"
+                                    Style="{StaticResource DismissButtonStyle}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- SECTION TITLE -->
+                <TextBlock Grid.Row="2"
+                           Text="Choose a server filter:"
+                           Foreground="{StaticResource SecondaryTextBrush}"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,10" />
+
+                <!-- 4 OPTION CARDS -->
+                <ItemsControl Grid.Row="3"
+                              ItemsSource="{Binding ProfileCards}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource CardButtonStyle}"
+                                    Command="{Binding DataContext.SelectProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Title & Subtitle -->
+                                    <StackPanel Grid.Column="0"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding Title}"
+                                                   FontSize="15"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource PrimaryTextBrush}" />
+                                        <TextBlock Text="{Binding Subtitle}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                   Margin="0,3,0,0" />
+                                    </StackPanel>
+
+                                    <!-- Badges & Indicators -->
+                                    <StackPanel Grid.Column="1"
+                                                Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <!-- Active Badge -->
+                                        <Border Background="{StaticResource ActiveBadgeBgBrush}"
+                                                BorderBrush="{StaticResource ActiveBadgeBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="4"
+                                                Padding="8,3"
+                                                Margin="0,0,10,0"
+                                                Visibility="{Binding IsActive, Converter={StaticResource BoolToVisConverter}}">
+                                            <TextBlock Text="ACTIVE"
+                                                       Foreground="{StaticResource ActiveBadgeTextBrush}"
+                                                       FontSize="10"
+                                                       FontWeight="Bold" />
+                                        </Border>
+
+                                        <!-- Radio Selection Indicator -->
+                                        <Border Width="18" Height="18"
+                                                CornerRadius="9"
+                                                BorderThickness="2">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="BorderBrush" Value="#3B4257" />
+                                                    <Setter Property="Background" Value="Transparent" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{StaticResource AccentOrangeBrush}" />
+                                                            <Setter Property="Background" Value="{StaticResource AccentOrangeBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <!-- Inner White Dot for Selected -->
+                                            <Ellipse Width="6" Height="6" Fill="#FFFFFF"
+                                                     Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisConverter}}" />
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- ACTION AREA -->
+                <StackPanel Grid.Row="4"
+                            HorizontalAlignment="Center"
+                            Width="280"
+                            Margin="0,16,0,0">
+                    <!-- Apply Settings Primary Action -->
+                    <Button Content="Apply Settings"
+                            Command="{Binding ApplySettingsCommand}"
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            Height="46" />
+
+                    <!-- Progress Bar -->
+                    <ProgressBar Style="{StaticResource ModernProgressBarStyle}"
+                                 IsIndeterminate="True"
+                                 Margin="0,12,0,0"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}" />
+
+                    <!-- Progress State Text -->
+                    <TextBlock Text="{Binding ProgressMessage}"
+                               Foreground="{StaticResource AccentOrangeBrush}"
+                               FontWeight="SemiBold"
+                               FontSize="12"
+                               HorizontalAlignment="Center"
+                               Margin="0,6,0,0"
+                               Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}" />
+                </StackPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

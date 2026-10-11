@@ -1,0 +1,232 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+using GameServerBlocker.Core.Interfaces;
+using GameServerBlocker.Core.Models;
+
+namespace GameServerBlocker.Infrastructure.Services;
+
+/// <summary>
+/// Retrieves and validates Valve Steam Datagram Relay (SDR) endpoints for Deadlock directly in memory.
+/// </summary>
+public sealed class DeadlockSdrDataService : IServerDataSource
+{
+    public const string SdrConfigUrl = "https://api.steampowered.com/ISteamApps/GetSDRConfig/v1?appid=1422450";
+    private const int MaxResponseBytes = 5 * 1024 * 1024; // 5 MB ceiling
+
+    private static readonly HashSet<string> MiddleEastPops = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "dxb" // Dubai
+    };
+
+    private static readonly HashSet<string> AsianPops = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "tyo", // Tokyo
+        "seo", // Seoul
+        "sgp", // Singapore
+        "hkg", // Hong Kong
+        "bom", // Mumbai
+        "maa", // Chennai
+        "can", // Guangzhou
+        "pwg", // Hangzhou
+        "pwx", // Shanghai
+        "pww", // Beijing
+        "tsn", // Tianjin
+        "sha", // Shanghai
+        "she", // Shenyang
+        "wuh", // Wuhan
+        "gum"  // Guam
+    };
+
+    private static readonly HashSet<string> EuropeanPops = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ams", // Amsterdam
+        "fra", // Frankfurt
+        "lhr", // London
+        "par", // Paris
+        "mad", // Madrid
+        "hel", // Helsinki
+        "sto", // Stockholm
+        "vie", // Vienna
+        "waw", // Warsaw
+        "fsn"  // Falkenstein
+    };
+
+    private readonly HttpClient _httpClient;
+    private readonly ILogger<DeadlockSdrDataService>? _logger;
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private CloudFeed? _cachedFeed;
+
+    public DeadlockSdrDataService(HttpClient? httpClient = null, ILogger<DeadlockSdrDataService>? logger = null)
+    {
+        _httpClient = httpClient ?? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false })
+        {
+            Timeout = TimeSpan.FromSeconds(25)
+        };
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Human-readable data source name.
+    /// </summary>
+    public string FeedName => "Steam Datagram Relay";
+
+    /// <summary>
+    /// Gets the most recently retrieved and validated feed metadata, if any.
+    /// </summary>
+    public CloudFeed? LatestFeed => _cachedFeed;
+
+    /// <summary>
+    /// Retrieves all validated SDR relay prefixes directly in memory.
+    /// </summary>
+    public async Task<CloudFeed> GetFeedAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
+    {
+        if (!forceRefresh && _cachedFeed != null)
+        {
+            return _cachedFeed;
+        }
+
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            if (!forceRefresh && _cachedFeed != null)
+            {
+                return _cachedFeed;
+            }
+
+            _logger?.LogInformation("Fetching live Deadlock SDR configuration from Steam API...");
+            using var response = await _httpClient.GetAsync(SdrConfigUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            if (response.Content.Headers.ContentLength > MaxResponseBytes)
+            {
+                throw new InvalidOperationException($"SDR response length {response.Content.Headers.ContentLength} exceeds 5MB ceiling.");
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            var parsed = await ParseSdrConfigStreamAsync(stream, cancellationToken);
+
+            _cachedFeed = parsed;
+            _logger?.LogInformation("Successfully parsed Deadlock SDR feed: {Count} relays, revision {Rev}",
+                parsed.Prefixes.Count, parsed.SyncToken);
+
+            return parsed;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Resolves target IP prefixes to block for a specific profile.
+    /// </summary>
+    public async Task<IReadOnlyList<CloudPrefix>> GetPrefixesForProfileAsync(
+        BlockingProfile profile,
+        CancellationToken cancellationToken = default)
+    {
+        if (profile == BlockingProfile.AllowAll)
+        {
+            return Array.Empty<CloudPrefix>();
+        }
+
+        var feed = await GetFeedAsync(forceRefresh: false, cancellationToken);
+
+        return profile switch
+        {
+            BlockingProfile.MiddleEast => feed.Prefixes
+                .Where(p => MiddleEastPops.Contains(p.Scope))
+                .DistinctBy(p => p.Network)
+                .ToList(),
+
+            BlockingProfile.Asia => feed.Prefixes
+                .Where(p => AsianPops.Contains(p.Scope))
+                .DistinctBy(p => p.Network)
+                .ToList(),
+
+            BlockingProfile.OutsideEurope => feed.Prefixes
+                .Where(p => !EuropeanPops.Contains(p.Scope))
+                .DistinctBy(p => p.Network)
+                .ToList(),
+
+            _ => Array.Empty<CloudPrefix>()
+        };
+    }
+
+    /// <summary>
+    /// Parses SDR configuration JSON stream into a canonical CloudFeed model.
+    /// </summary>
+    public static async Task<CloudFeed> ParseSdrConfigStreamAsync(Stream stream, CancellationToken cancellationToken = default)
+    {
+        var options = new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        };
+
+        var dto = await JsonSerializer.DeserializeAsync<SdrConfigDto>(stream, options, cancellationToken);
+        if (dto == null)
+        {
+            throw new InvalidOperationException("Failed to deserialize SDR configuration JSON.");
+        }
+
+        var prefixes = new List<CloudPrefix>();
+
+        if (dto.Pops != null)
+        {
+            foreach (var (popCode, pop) in dto.Pops)
+            {
+                if (pop.Relays == null) continue;
+
+                var normalizedScope = popCode.ToLowerInvariant().Trim();
+
+                foreach (var relay in pop.Relays)
+                {
+                    if (string.IsNullOrWhiteSpace(relay.Ipv4)) continue;
+
+                    var ipString = relay.Ipv4.Trim();
+                    var cidr = ipString.Contains('/') ? ipString : $"{ipString}/32";
+
+                    if (IPNetwork.TryParse(cidr, out var network))
+                    {
+                        prefixes.Add(new CloudPrefix(
+                            Network: network,
+                            Scope: normalizedScope,
+                            Service: "Steam Datagram Relay",
+                            IsIpv6: false));
+                    }
+                }
+            }
+        }
+
+        return new CloudFeed(
+            SyncToken: dto.Revision.ToString(),
+            CreationTime: DateTimeOffset.UtcNow.ToString("O"),
+            RetrievedAtUtc: DateTimeOffset.UtcNow,
+            Prefixes: prefixes);
+    }
+
+    private sealed class SdrConfigDto
+    {
+        [JsonPropertyName("revision")]
+        public long Revision { get; set; }
+
+        [JsonPropertyName("pops")]
+        public Dictionary<string, SdrPopDto>? Pops { get; set; }
+    }
+
+    private sealed class SdrPopDto
+    {
+        [JsonPropertyName("desc")]
+        public string? Desc { get; set; }
+
+        [JsonPropertyName("relays")]
+        public List<SdrRelayDto>? Relays { get; set; }
+    }
+
+    private sealed class SdrRelayDto
+    {
+        [JsonPropertyName("ipv4")]
+        public string? Ipv4 { get; set; }
+    }
+}

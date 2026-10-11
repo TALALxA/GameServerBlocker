@@ -1,0 +1,142 @@
+using System.Net.Sockets;
+using GameServerBlocker.Core.Models;
+using GameServerBlocker.Core.Services;
+
+namespace GameServerBlocker.Infrastructure.Firewall;
+
+/// <summary>
+/// Partitions target prefixes into chunks of &lt;= 500 entries per rule,
+/// separating IPv4 and IPv6, and generates symmetrical Inbound/Outbound FirewallRuleSpecs.
+/// </summary>
+public static class FirewallRuleChunker
+{
+    public const int MaxAddressesPerChunk = 500;
+    public const string GroupingName = "GameServerBlocker";
+
+    /// <summary>
+    /// Generates the complete set of FirewallRuleSpecs for the requested profile, generation, and target prefixes.
+    /// </summary>
+    public static IReadOnlyList<FirewallRuleSpec> CreateRuleSpecs(
+        BlockingProfile profile,
+        string generationId,
+        string programPath,
+        IReadOnlyList<CloudPrefix> targetPrefixes)
+    {
+        if (profile == BlockingProfile.AllowAll || targetPrefixes.Count == 0)
+        {
+            return Array.Empty<FirewallRuleSpec>();
+        }
+
+        // 1. Separate by IP address family
+        ScopeClassifier.SeparateByFamily(targetPrefixes, out var v4Prefixes, out var v6Prefixes);
+
+        var v4Chunks = ChunkList(v4Prefixes, MaxAddressesPerChunk);
+        var v6Chunks = ChunkList(v6Prefixes, MaxAddressesPerChunk);
+
+        int totalChunks = v4Chunks.Count + v6Chunks.Count;
+        var ruleSpecs = new List<FirewallRuleSpec>();
+
+        int currentChunkIndex = 1;
+
+        // Process IPv4 chunks
+        foreach (var chunk in v4Chunks)
+        {
+            AddDirectionPairs(ruleSpecs, profile, generationId, programPath, chunk, currentChunkIndex++, totalChunks);
+        }
+
+        // Process IPv6 chunks
+        foreach (var chunk in v6Chunks)
+        {
+            AddDirectionPairs(ruleSpecs, profile, generationId, programPath, chunk, currentChunkIndex++, totalChunks);
+        }
+
+        return ruleSpecs;
+    }
+
+    private static void AddDirectionPairs(
+        List<FirewallRuleSpec> destination,
+        BlockingProfile profile,
+        string genId,
+        string programPath,
+        IReadOnlyList<CloudPrefix> chunk,
+        int chunkIndex,
+        int totalChunks)
+    {
+        var addressStrings = chunk.Select(c => c.Prefix).ToList();
+        var gameName = ResolveGameDisplayName(programPath);
+        var profileName = FormatProfileDisplayName(profile);
+
+        // 1. Outbound Rule
+        var outMetadata = new FirewallRuleMetadata(profile, genId, chunkIndex, totalChunks, RuleDirection.Outbound);
+        var outRuleName = $"GameServerBlocker - {gameName} - {profileName} - Outbound - {genId} - {chunkIndex:D2}";
+        destination.Add(new FirewallRuleSpec(
+            Name: outRuleName,
+            Grouping: GroupingName,
+            Direction: RuleDirection.Outbound,
+            ProgramPath: programPath,
+            RemoteAddresses: addressStrings,
+            Enabled: false, // Created disabled initially
+            Description: outMetadata.Format(),
+            Metadata: outMetadata));
+
+        // 2. Inbound Rule
+        var inMetadata = new FirewallRuleMetadata(profile, genId, chunkIndex, totalChunks, RuleDirection.Inbound);
+        var inRuleName = $"GameServerBlocker - {gameName} - {profileName} - Inbound - {genId} - {chunkIndex:D2}";
+        destination.Add(new FirewallRuleSpec(
+            Name: inRuleName,
+            Grouping: GroupingName,
+            Direction: RuleDirection.Inbound,
+            ProgramPath: programPath,
+            RemoteAddresses: addressStrings,
+            Enabled: false, // Created disabled initially
+            Description: inMetadata.Format(),
+            Metadata: inMetadata));
+    }
+
+    /// <summary>
+    /// Resolves the human-readable game name for firewall rule display based on the program executable.
+    /// </summary>
+    public static string ResolveGameDisplayName(string? programPath)
+    {
+        if (string.IsNullOrWhiteSpace(programPath))
+            return "General";
+
+        var fileName = Path.GetFileName(programPath);
+        if (fileName.Equals("Overwatch.exe", StringComparison.OrdinalIgnoreCase))
+            return "Overwatch";
+
+        if (fileName.Equals("deadlock.exe", StringComparison.OrdinalIgnoreCase) ||
+            fileName.Equals("project8.exe", StringComparison.OrdinalIgnoreCase))
+            return "Deadlock";
+
+        var nameWithoutExt = Path.GetFileNameWithoutExtension(programPath);
+        return string.IsNullOrWhiteSpace(nameWithoutExt) ? "General" : nameWithoutExt;
+    }
+
+    /// <summary>
+    /// Formats the profile into a clean, human-readable display name for firewall rule labeling.
+    /// </summary>
+    public static string FormatProfileDisplayName(BlockingProfile profile) => profile switch
+    {
+        BlockingProfile.MiddleEast => "Block Middle East",
+        BlockingProfile.Asia => "Block Asia",
+        BlockingProfile.OutsideEurope => "Europe Only",
+        _ => profile.ToString()
+    };
+
+    private static List<List<T>> ChunkList<T>(IReadOnlyList<T> source, int chunkSize)
+    {
+        var chunks = new List<List<T>>();
+        for (int i = 0; i < source.Count; i += chunkSize)
+        {
+            var count = Math.Min(chunkSize, source.Count - i);
+            var chunk = new List<T>(count);
+            for (int j = 0; j < count; j++)
+            {
+                chunk.Add(source[i + j]);
+            }
+            chunks.Add(chunk);
+        }
+        return chunks;
+    }
+}

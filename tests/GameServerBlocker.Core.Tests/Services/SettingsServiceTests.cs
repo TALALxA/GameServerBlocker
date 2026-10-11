@@ -1,0 +1,127 @@
+using GameServerBlocker.Core.Models;
+using GameServerBlocker.Infrastructure.Services;
+using Xunit;
+
+namespace GameServerBlocker.Core.Tests.Services;
+
+public class SettingsServiceTests : IDisposable
+{
+    private readonly string _tempDir;
+    private readonly string _settingsFile;
+
+    public SettingsServiceTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), "gsb_test_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_tempDir);
+        _settingsFile = Path.Combine(_tempDir, "settings.json");
+    }
+
+    [Fact]
+    public async Task LoadAsync_FileDoesNotExist_ReturnsDefaultSettings()
+    {
+        var service = new JsonSettingsService(_settingsFile);
+
+        var settings = await service.LoadAsync();
+
+        Assert.NotNull(settings);
+        Assert.Equal("overwatch", settings.SelectedGameId);
+        Assert.Null(settings.GetGameSettings("overwatch").CustomExecutablePath);
+        Assert.True(settings.CheckStalenessOnStartup);
+        Assert.False(settings.DiagnosticsEnabled);
+        Assert.Equal("Dark", settings.Theme);
+        Assert.False(settings.StartWithWindows);
+        Assert.True(settings.MinimizeToTrayOnClose);
+        Assert.True(settings.StartMinimized);
+    }
+
+    [Fact]
+    public async Task SaveAsync_ThenLoadAsync_RoundTripsCorrectly()
+    {
+        var service = new JsonSettingsService(_settingsFile);
+        var expected = new AppSettings
+        {
+            SelectedGameId = "deadlock",
+            Games = new Dictionary<string, GameSettings>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["overwatch"] = new GameSettings { CustomExecutablePath = @"C:\Games\Overwatch\_retail_\Overwatch.exe" },
+                ["deadlock"] = new GameSettings { CustomExecutablePath = @"D:\Steam\deadlock.exe" }
+            },
+            CheckStalenessOnStartup = false,
+            DiagnosticsEnabled = true,
+            Theme = "Light",
+            StartWithWindows = true,
+            MinimizeToTrayOnClose = false,
+            StartMinimized = false
+        };
+
+        await service.SaveAsync(expected);
+
+        var service2 = new JsonSettingsService(_settingsFile);
+        var actual = await service2.LoadAsync();
+
+        Assert.NotNull(actual);
+        Assert.Equal(expected.SelectedGameId, actual.SelectedGameId);
+        Assert.Equal(expected.GetGameSettings("overwatch").CustomExecutablePath, actual.GetGameSettings("overwatch").CustomExecutablePath);
+        Assert.Equal(expected.GetGameSettings("deadlock").CustomExecutablePath, actual.GetGameSettings("deadlock").CustomExecutablePath);
+        Assert.Equal(expected.CheckStalenessOnStartup, actual.CheckStalenessOnStartup);
+        Assert.Equal(expected.DiagnosticsEnabled, actual.DiagnosticsEnabled);
+        Assert.Equal(expected.Theme, actual.Theme);
+        Assert.True(actual.StartWithWindows);
+        Assert.False(actual.MinimizeToTrayOnClose);
+        Assert.False(actual.StartMinimized);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_MutatesAndPersists()
+    {
+        var service = new JsonSettingsService(_settingsFile);
+        await service.LoadAsync();
+
+        var updated = await service.UpdateAsync(s => s.WithGameSettings("overwatch", gs => gs with
+        {
+            CustomExecutablePath = @"C:\Custom\Overwatch.exe"
+        }) with
+        {
+            DiagnosticsEnabled = true
+        });
+
+        Assert.Equal(@"C:\Custom\Overwatch.exe", updated.GetGameSettings("overwatch").CustomExecutablePath);
+        Assert.True(updated.DiagnosticsEnabled);
+        Assert.Equal(@"C:\Custom\Overwatch.exe", service.Current.GetGameSettings("overwatch").CustomExecutablePath);
+
+        // Verify persisted to disk
+        var reloadedService = new JsonSettingsService(_settingsFile);
+        var onDisk = await reloadedService.LoadAsync();
+        Assert.Equal(@"C:\Custom\Overwatch.exe", onDisk.GetGameSettings("overwatch").CustomExecutablePath);
+        Assert.True(onDisk.DiagnosticsEnabled);
+    }
+
+    [Fact]
+    public async Task LoadAsync_CorruptedFile_RecoversWithDefaults()
+    {
+        await File.WriteAllTextAsync(_settingsFile, "{ this is not valid json : [");
+
+        var service = new JsonSettingsService(_settingsFile);
+        var settings = await service.LoadAsync();
+
+        Assert.NotNull(settings);
+        Assert.Equal("overwatch", settings.SelectedGameId);
+        Assert.Null(settings.GetGameSettings("overwatch").CustomExecutablePath);
+        Assert.True(settings.CheckStalenessOnStartup);
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            if (Directory.Exists(_tempDir))
+            {
+                Directory.Delete(_tempDir, recursive: true);
+            }
+        }
+        catch
+        {
+            // Ignore cleanup errors
+        }
+    }
+}
