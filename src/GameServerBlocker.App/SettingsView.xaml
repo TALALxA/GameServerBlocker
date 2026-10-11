@@ -40,7 +40,7 @@
                                FontSize="16"
                                FontWeight="SemiBold"
                                Foreground="{StaticResource PrimaryTextBrush}" />
-                    <TextBlock Text="Application startup, background system tray, and diagnostic preferences"
+                    <TextBlock Text="Application startup, system tray behavior, and application logs"
                                FontSize="11"
                                Foreground="{StaticResource SecondaryTextBrush}"
                                Margin="0,2,0,0" />

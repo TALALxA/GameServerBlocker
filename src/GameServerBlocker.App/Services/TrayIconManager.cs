@@ -295,48 +295,9 @@ public sealed class TrayIconManager : IDisposable
 
         SetForegroundWindow(_hwnd);
 
-        var menu = new ContextMenu
-        {
-            Background = new SolidColorBrush(Color.FromRgb(0x14, 0x17, 0x22)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x28, 0x2D, 0x3F)),
-            BorderThickness = new Thickness(1),
-            Foreground = new SolidColorBrush(Color.FromRgb(0xF1, 0xF5, 0xF9)),
-            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI, sans-serif"),
-            FontSize = 12,
-            Padding = new Thickness(4)
-        };
+        var menu = new ContextMenu();
 
-        // 1. Header item
-        var headerItem = new MenuItem
-        {
-            Header = $"GameServer Blocker ({_viewModel.GameDisplayName})",
-            FontWeight = FontWeights.SemiBold,
-            IsEnabled = false,
-            Foreground = new SolidColorBrush(Color.FromRgb(0xF0, 0x64, 0x14))
-        };
-        menu.Items.Add(headerItem);
-
-        // 2. Status subtitle
-        var statusItem = new MenuItem
-        {
-            Header = $"Status: {(_viewModel.ActiveProfile == BlockingProfile.AllowAll ? "All Allowed" : "Blocked")}",
-            IsEnabled = false,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8)),
-            FontSize = 11
-        };
-        menu.Items.Add(statusItem);
-
-        menu.Items.Add(new Separator { Background = new SolidColorBrush(Color.FromRgb(0x28, 0x2D, 0x3F)), Margin = new Thickness(4, 2, 4, 2) });
-
-        // 3. Quick Profile Switching
-        AddProfileMenuItem(menu, "Allow All Servers", BlockingProfile.AllowAll);
-        AddProfileMenuItem(menu, "Block Middle East", BlockingProfile.MiddleEast);
-        AddProfileMenuItem(menu, "Block Asia", BlockingProfile.Asia);
-        AddProfileMenuItem(menu, "Block Outside Europe", BlockingProfile.OutsideEurope);
-
-        menu.Items.Add(new Separator { Background = new SolidColorBrush(Color.FromRgb(0x28, 0x2D, 0x3F)), Margin = new Thickness(4, 2, 4, 2) });
-
-        // 4. Open Application
+        // 1. Open Application
         var openItem = new MenuItem
         {
             Header = "Open GameServer Blocker",
@@ -349,52 +310,19 @@ public sealed class TrayIconManager : IDisposable
         };
         menu.Items.Add(openItem);
 
-        // 5. Settings
-        var diagItem = new MenuItem { Header = "Settings..." };
-        diagItem.Click += (_, _) =>
+        // 2. Settings
+        var settingsItem = new MenuItem { Header = "Settings" };
+        settingsItem.Click += (_, _) =>
         {
             RestoreMainWindow();
-            _viewModel.OpenDiagnosticsCommand.Execute(null);
+            _viewModel.OpenSettingsCommand.Execute(null);
         };
-        menu.Items.Add(diagItem);
+        menu.Items.Add(settingsItem);
 
-        menu.Items.Add(new Separator { Background = new SolidColorBrush(Color.FromRgb(0x28, 0x2D, 0x3F)), Margin = new Thickness(4, 2, 4, 2) });
+        menu.Items.Add(new Separator());
 
-        // 6. Start with Windows Toggle
-        bool isStartup = _startupService.IsStartWithWindowsEnabled();
-        var startupItem = new MenuItem
-        {
-            Header = "Start with Windows",
-            IsCheckable = true,
-            IsChecked = isStartup
-        };
-        startupItem.Click += async (_, _) =>
-        {
-            bool newState = !isStartup;
-            _startupService.SetStartWithWindows(newState, startMinimized: true);
-            await _settingsService.UpdateAsync(s => s with { StartWithWindows = newState });
-        };
-        menu.Items.Add(startupItem);
-
-        // 7. Minimize to Tray on Close Toggle
-        var settings = _settingsService.Current;
-        var minimizeOnCloseItem = new MenuItem
-        {
-            Header = "Minimize to Tray on Close",
-            IsCheckable = true,
-            IsChecked = settings.MinimizeToTrayOnClose
-        };
-        minimizeOnCloseItem.Click += async (_, _) =>
-        {
-            bool newState = !settings.MinimizeToTrayOnClose;
-            await _settingsService.UpdateAsync(s => s with { MinimizeToTrayOnClose = newState });
-        };
-        menu.Items.Add(minimizeOnCloseItem);
-
-        menu.Items.Add(new Separator { Background = new SolidColorBrush(Color.FromRgb(0x28, 0x2D, 0x3F)), Margin = new Thickness(4, 2, 4, 2) });
-
-        // 8. Exit Item
-        var exitItem = new MenuItem { Header = "Exit GameServer Blocker" };
+        // 3. Exit Item
+        var exitItem = new MenuItem { Header = "Exit" };
         exitItem.Click += (_, _) =>
         {
             if (_mainWindow is MainWindow mw)
@@ -410,35 +338,6 @@ public sealed class TrayIconManager : IDisposable
 
         menu.Placement = PlacementMode.MousePoint;
         menu.IsOpen = true;
-    }
-
-    private void AddProfileMenuItem(ContextMenu menu, string text, BlockingProfile profile)
-    {
-        if (_viewModel == null)
-            return;
-
-        bool isActive = _viewModel.ActiveProfile == profile;
-        var item = new MenuItem
-        {
-            Header = isActive ? $"[Active]  {text}" : $"           {text}",
-            FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal,
-            Foreground = isActive
-                ? new SolidColorBrush(Color.FromRgb(0xF0, 0x64, 0x14))
-                : new SolidColorBrush(Color.FromRgb(0xF1, 0xF5, 0xF9))
-        };
-
-        item.Click += async (_, _) =>
-        {
-            _viewModel.SelectedProfile = profile;
-            if (_viewModel.ApplySettingsCommand.CanExecute(null))
-            {
-                await _viewModel.ApplySettingsCommand.ExecuteAsync(null);
-                UpdateTooltip();
-                ShowBalloonTip("GameServer Blocker", $"Applied profile: {text}", 2500);
-            }
-        };
-
-        menu.Items.Add(item);
     }
 
     public void Dispose()

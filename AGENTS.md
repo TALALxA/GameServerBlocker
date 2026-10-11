@@ -72,7 +72,7 @@ CRITICAL: Every window in this application (both existing windows and any new wi
 
 ## 4. System Tray & Windows Startup
 - Native System Tray: Shell_NotifyIconW and ExtractIconW without bulky WinForms dependencies.
-- Dark-Themed Context Menu: Allows quick profile switching, status checks, and settings navigation.
+- Dark-Themed Context Menu: Minimal, dark-themed menu providing quick window restore, settings navigation, and application exit.
 - Windows Startup: Registered in HKCU\Software\Microsoft\Windows\CurrentVersion\Run under "GameServerBlocker".
   - Launches with --minimized flag to boot quietly into the system tray.
   - Requires standard user privileges (no UAC prompt on Windows boot).
