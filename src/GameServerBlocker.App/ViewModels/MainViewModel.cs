@@ -558,6 +558,9 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public void OpenSettings() => OpenDiagnostics();
+
+    [RelayCommand]
     public void CloseSettings()
     {
         IsSettingsViewActive = false;
