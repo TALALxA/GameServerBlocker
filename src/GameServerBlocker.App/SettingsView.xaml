@@ -136,32 +136,38 @@
                         CornerRadius="8"
                         Padding="18,16"
                         Margin="0,0,0,14">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Application Logs"
-                                       FontSize="13"
-                                       FontWeight="SemiBold"
-                                       Foreground="{StaticResource PrimaryTextBrush}" />
-                            <TextBlock Text="{Binding LogsDirectory}"
-                                       FontFamily="Consolas, Segoe UI"
-                                       FontSize="11"
-                                       Foreground="{StaticResource SecondaryTextBrush}"
-                                       TextTrimming="CharacterEllipsis"
-                                       ToolTip="{Binding LogsDirectory}"
-                                       Margin="0,4,0,0" />
-                        </StackPanel>
-                        <Button Grid.Column="1"
-                                Content="Open Logs"
-                                Command="{Binding OpenLogsFolderCommand}"
-                                Style="{StaticResource SecondaryButtonStyle}"
-                                VerticalAlignment="Center"
-                                Margin="16,0,0,0"
-                                Padding="16,6" />
-                    </Grid>
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Application Logs"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource PrimaryTextBrush}" />
+                                <TextBlock Text="{Binding LogsDirectory}"
+                                           FontFamily="Consolas, Segoe UI"
+                                           FontSize="11"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding LogsDirectory}"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Content="Open Logs"
+                                    Command="{Binding OpenLogsFolderCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    VerticalAlignment="Center"
+                                    Margin="16,0,0,0"
+                                    Padding="16,6" />
+                        </Grid>
+                        <TextBlock Text="Logs are automatically deleted after 7 days or when the maximum size is reached."
+                                   FontSize="11"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   Margin="0,10,0,0" />
+                    </StackPanel>
                 </Border>
 
                 <!-- About / Application Information Card -->
@@ -186,22 +192,13 @@
                             <TextBlock Grid.Column="1" Text="GameServer Blocker v1.0.0" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
                         </Grid>
 
-                        <Grid Margin="0,2,0,6">
+                        <Grid Margin="0,2,0,2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="140" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Developer:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
                             <TextBlock Grid.Column="1" Text="TALAL" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
-                        </Grid>
-
-                        <Grid Margin="0,2,0,2">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="140" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Architecture:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
-                            <TextBlock Grid.Column="1" Text="Windows 64-bit | .NET 10 LTS" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
                         </Grid>
                     </StackPanel>
                 </Border>

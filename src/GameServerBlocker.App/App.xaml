@@ -420,9 +420,12 @@
                                     VerticalAlignment="Center"
                                     HorizontalAlignment="Left">
                                 <Path x:Name="CheckMark"
-                                      Data="M 3,7 L 7,11 L 13,3"
+                                      Width="10"
+                                      Height="8"
+                                      Stretch="Uniform"
+                                      Data="M 1,4.2 L 3.8,7 L 9.2,1.2"
                                       Stroke="#FFFFFF"
-                                      StrokeThickness="2"
+                                      StrokeThickness="1.8"
                                       StrokeStartLineCap="Round"
                                       StrokeEndLineCap="Round"
                                       StrokeLineJoin="Round"
@@ -445,6 +448,14 @@
                                 <Setter TargetName="CheckBorder" Property="BorderBrush" Value="{StaticResource AccentOrangeBrush}" />
                                 <Setter TargetName="CheckMark" Property="Visibility" Value="Visible" />
                             </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsChecked" Value="True" />
+                                    <Condition Property="IsMouseOver" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="CheckBorder" Property="Background" Value="{StaticResource AccentOrangeHoverBrush}" />
+                                <Setter TargetName="CheckBorder" Property="BorderBrush" Value="{StaticResource AccentOrangeHoverBrush}" />
+                            </MultiTrigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Foreground" Value="{StaticResource DisabledTextBrush}" />
                                 <Setter TargetName="CheckBorder" Property="Opacity" Value="0.5" />
