@@ -89,12 +89,18 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string? _stalenessBannerText;
 
+    [ObservableProperty]
+    private bool _isSettingsViewActive;
+
+    public DiagnosticsViewModel? Diagnostics { get; }
+
     public MainViewModel(
         IFirewallService firewallService,
         IGameRegistry gameRegistry,
         ISettingsService settingsService,
         IFileDialogService fileDialogService,
         IDiagnosticsDialogService? diagnosticsDialogService = null,
+        DiagnosticsViewModel? diagnosticsViewModel = null,
         ILogger<MainViewModel>? logger = null)
     {
         _firewallService = firewallService;
@@ -102,6 +108,7 @@ public partial class MainViewModel : ObservableObject
         _settingsService = settingsService;
         _fileDialogService = fileDialogService;
         _diagnosticsDialogService = diagnosticsDialogService;
+        Diagnostics = diagnosticsViewModel;
         _logger = logger;
 
         _selectedGame = _gameRegistry.DefaultGame;
@@ -181,6 +188,8 @@ public partial class MainViewModel : ObservableObject
     public async Task SelectGameAsync(string gameId)
     {
         if (IsBusy) return;
+
+        IsSettingsViewActive = false;
 
         var targetGame = _gameRegistry.GetGame(gameId) ?? _gameRegistry.DefaultGame;
         if (targetGame.Id.Equals(SelectedGameId, StringComparison.OrdinalIgnoreCase) && ProfileCards.Count > 0)
@@ -497,7 +506,31 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void OpenDiagnostics()
     {
+        IsSettingsViewActive = true;
+        if (Diagnostics != null)
+        {
+            _ = Diagnostics.LoadDiagnosticsAsync();
+        }
         _diagnosticsDialogService?.ShowDiagnosticsDialog();
+    }
+
+    [RelayCommand]
+    public void CloseSettings()
+    {
+        IsSettingsViewActive = false;
+    }
+
+    [RelayCommand]
+    public void ToggleSettings()
+    {
+        if (IsSettingsViewActive)
+        {
+            CloseSettings();
+        }
+        else
+        {
+            OpenDiagnostics();
+        }
     }
 
     [RelayCommand]

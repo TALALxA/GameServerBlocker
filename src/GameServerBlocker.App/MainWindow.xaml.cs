@@ -98,7 +98,6 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Restores the main window from minimized or hidden state and brings it to the foreground.
-    /// If an auxiliary window (such as DiagnosticsWindow) is open, also ensures it is restored and brought forward.
     /// </summary>
     public void RestoreAndActivate()
     {
@@ -115,13 +114,6 @@ public partial class MainWindow : Window
         if (hwnd != IntPtr.Zero)
         {
             SetForegroundWindow(hwnd);
-        }
-
-        // If a DiagnosticsWindow instance is currently active, bring it to the foreground as well
-        var diagWindow = Application.Current?.Windows.OfType<DiagnosticsWindow>().FirstOrDefault();
-        if (diagWindow != null && diagWindow.IsLoaded)
-        {
-            diagWindow.RestoreAndActivate();
         }
     }
 

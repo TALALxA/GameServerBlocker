@@ -465,6 +465,44 @@ public class MainViewModelTests
         vm.OpenDiagnostics();
 
         Assert.True(diagnostics.ShowCalled);
+        Assert.True(vm.IsSettingsViewActive);
+    }
+
+    [Fact]
+    public void CloseSettings_DeactivatesSettingsView()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        vm.OpenDiagnostics();
+        Assert.True(vm.IsSettingsViewActive);
+
+        vm.CloseSettings();
+
+        Assert.False(vm.IsSettingsViewActive);
+    }
+
+    [Fact]
+    public void ToggleSettings_SwitchesBetweenViews()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        Assert.False(vm.IsSettingsViewActive);
+
+        vm.ToggleSettings();
+        Assert.True(vm.IsSettingsViewActive);
+
+        vm.ToggleSettings();
+        Assert.False(vm.IsSettingsViewActive);
+    }
+
+    [Fact]
+    public async Task SelectGame_DeactivatesSettingsView()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        vm.OpenDiagnostics();
+        Assert.True(vm.IsSettingsViewActive);
+
+        await vm.SelectGameAsync("deadlock");
+
+        Assert.False(vm.IsSettingsViewActive);
     }
 
     [Fact]

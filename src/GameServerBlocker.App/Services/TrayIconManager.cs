@@ -342,7 +342,11 @@ public sealed class TrayIconManager : IDisposable
             Header = "Open GameServer Blocker",
             FontWeight = FontWeights.SemiBold
         };
-        openItem.Click += (_, _) => RestoreMainWindow();
+        openItem.Click += (_, _) =>
+        {
+            RestoreMainWindow();
+            _viewModel.CloseSettingsCommand.Execute(null);
+        };
         menu.Items.Add(openItem);
 
         // 5. Settings

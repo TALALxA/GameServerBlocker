@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:GameServerBlocker.App.ViewModels"
+        xmlns:local="clr-namespace:GameServerBlocker.App"
         mc:Ignorable="d"
         Title="GameServer Blocker"
         Height="680" Width="820"
@@ -17,6 +18,10 @@
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True"
         d:DataContext="{d:DesignInstance vm:MainViewModel}">
+
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CloseSettingsCommand}" />
+    </Window.InputBindings>
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="36"
@@ -62,14 +67,24 @@
 
                 <!-- Right Utility Area -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch">
-                    <!-- Settings Action Button -->
-                    <Button Content="Settings"
-                            Command="{Binding OpenDiagnosticsCommand}"
-                            Style="{StaticResource TitleBarActionButtonStyle}"
+                    <!-- Settings / Back Action Button -->
+                    <Button Command="{Binding ToggleSettingsCommand}"
                             WindowChrome.IsHitTestVisibleInChrome="True"
-                            ToolTip="Settings"
                             VerticalAlignment="Center"
-                            Margin="0,0,8,0" />
+                            Margin="0,0,8,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource TitleBarActionButtonStyle}">
+                                <Setter Property="Content" Value="Settings" />
+                                <Setter Property="ToolTip" Value="Settings" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSettingsViewActive}" Value="True">
+                                        <Setter Property="Content" Value="Back to Games" />
+                                        <Setter Property="ToolTip" Value="Return to games dashboard" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
 
                     <!-- Divider -->
                     <Rectangle Width="1" Height="16" Fill="#282D3F" Margin="0,0,6,0" VerticalAlignment="Center" />
@@ -121,7 +136,8 @@
             </Grid>
 
             <!-- MAIN APPLICATION CONTENT WITH LEFT SIDEBAR -->
-            <Grid Grid.Row="1">
+            <Grid Grid.Row="1"
+                  Visibility="{Binding IsSettingsViewActive, Converter={StaticResource InverseBoolToVisConverter}}">
                 <Grid.ColumnDefinitions>
                     <!-- Column 0: Left Game Navigation Sidebar (180px) -->
                     <ColumnDefinition Width="180" />
@@ -541,6 +557,11 @@
                 </StackPanel>
                 </Grid>
             </Grid>
+
+            <!-- IN-WINDOW SETTINGS SCREEN (Epic Games style) -->
+            <local:SettingsView Grid.Row="1"
+                                DataContext="{Binding Diagnostics}"
+                                Visibility="{Binding IsSettingsViewActive, Converter={StaticResource BoolToVisConverter}}" />
         </Grid>
     </Border>
 </Window>

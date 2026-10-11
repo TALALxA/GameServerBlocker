@@ -65,7 +65,6 @@ public partial class App : Application
         serviceCollection.AddSingleton<IDiagnosticsDialogService, WpfDiagnosticsDialogService>();
         serviceCollection.AddSingleton<TrayIconManager>();
         serviceCollection.AddSingleton<DiagnosticsViewModel>();
-        serviceCollection.AddTransient<DiagnosticsWindow>();
         serviceCollection.AddSingleton<MainViewModel>();
         serviceCollection.AddSingleton<MainWindow>();
 
