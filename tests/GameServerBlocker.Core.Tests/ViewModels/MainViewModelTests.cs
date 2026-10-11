@@ -513,7 +513,7 @@ public class MainViewModelTests
     {
         var (vm, _, _, _, _, _) = CreateSut();
 
-        Assert.Equal(4, vm.ProfileCards.Count);
+        Assert.Equal(5, vm.ProfileCards.Count);
 
         var allowAll = vm.ProfileCards.First(c => c.Profile == BlockingProfile.AllowAll);
         Assert.Equal("Allow All Servers", allowAll.Title);
@@ -529,6 +529,10 @@ public class MainViewModelTests
         Assert.Equal("Prevents matchmaking on Asia servers", asia.Subtitle);
         Assert.DoesNotContain("asia-*", asia.Subtitle);
         Assert.DoesNotContain("Australia", asia.Subtitle, StringComparison.OrdinalIgnoreCase);
+
+        var eu = vm.ProfileCards.First(c => c.Profile == BlockingProfile.Europe);
+        Assert.Equal("Block Europe", eu.Title);
+        Assert.Equal("Prevents matchmaking on Europe servers", eu.Subtitle);
 
         var outsideEu = vm.ProfileCards.First(c => c.Profile == BlockingProfile.OutsideEurope);
         Assert.Equal("Europe Only", outsideEu.Title);
@@ -551,7 +555,7 @@ public class MainViewModelTests
         Assert.False(vm.IsOverwatchSelected);
         Assert.True(vm.IsDeadlockSelected);
         Assert.Equal("Deadlock", vm.GameDisplayName);
-        Assert.Equal(4, vm.ProfileCards.Count);
+        Assert.Equal(5, vm.ProfileCards.Count);
 
         foreach (var card in vm.ProfileCards)
         {
@@ -576,6 +580,11 @@ public class MainViewModelTests
         vm.ActiveProfile = BlockingProfile.Asia;
         Assert.True(vm.IsFirewallActive);
         Assert.Equal("Asia Blocked", vm.FirewallStatusText);
+
+        vm.ActiveProfile = BlockingProfile.Europe;
+        Assert.True(vm.IsFirewallActive);
+        Assert.Equal("Europe Blocked", vm.FirewallStatusText);
+        Assert.Contains("Europe servers blocked", vm.FirewallStatusTooltip);
 
         vm.ActiveProfile = BlockingProfile.OutsideEurope;
         Assert.True(vm.IsFirewallActive);

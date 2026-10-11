@@ -253,6 +253,7 @@ public partial class DiagnosticsViewModel : ObservableObject
                 BlockingProfile.AllowAll => "Allow All Servers",
                 BlockingProfile.MiddleEast => "Block Middle East",
                 BlockingProfile.Asia => "Block Asia",
+                BlockingProfile.Europe => "Block Europe",
                 BlockingProfile.OutsideEurope => "Europe Only",
                 _ => activeProfile.ToString()
             };
@@ -566,6 +567,7 @@ public partial class DiagnosticsViewModel : ObservableObject
         BlockingProfile.AllowAll => "Allow All Servers",
         BlockingProfile.MiddleEast => "Block Middle East",
         BlockingProfile.Asia => "Block Asia",
+        BlockingProfile.Europe => "Block Europe",
         BlockingProfile.OutsideEurope => "Europe Only",
         _ => profile.ToString()
     };

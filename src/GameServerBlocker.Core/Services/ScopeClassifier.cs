@@ -40,6 +40,7 @@ public static partial class ScopeClassifier
             BlockingProfile.MiddleEast => normalizedScope.StartsWith("me-", StringComparison.Ordinal),
             BlockingProfile.Asia => normalizedScope.StartsWith("asia-", StringComparison.Ordinal)
                                     && !normalizedScope.StartsWith("australia-", StringComparison.Ordinal),
+            BlockingProfile.Europe => normalizedScope.StartsWith("europe-", StringComparison.Ordinal),
             BlockingProfile.OutsideEurope => !normalizedScope.StartsWith("europe-", StringComparison.Ordinal),
             _ => false
         };

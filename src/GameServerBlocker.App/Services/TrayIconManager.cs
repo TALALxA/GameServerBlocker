@@ -207,6 +207,7 @@ public sealed class TrayIconManager : IDisposable
             BlockingProfile.AllowAll => "All Servers Allowed",
             BlockingProfile.MiddleEast => "Middle East Blocked",
             BlockingProfile.Asia => "Asia Blocked",
+            BlockingProfile.Europe => "Europe Blocked",
             BlockingProfile.OutsideEurope => "Outside Europe Blocked",
             _ => _viewModel.ActiveProfile.ToString()
         };

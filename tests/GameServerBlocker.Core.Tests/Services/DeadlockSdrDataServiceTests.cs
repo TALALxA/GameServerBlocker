@@ -85,6 +85,20 @@ public class DeadlockSdrDataServiceTests
     }
 
     [Fact]
+    public async Task GetPrefixesForProfileAsync_Europe_ReturnsOnlyEuropeanRelays()
+    {
+        var service = CreateServiceWithSampleJson();
+        var prefixes = await service.GetPrefixesForProfileAsync(BlockingProfile.Europe);
+
+        var scopes = prefixes.Select(p => p.Scope).Distinct().ToList();
+        Assert.Contains("ams", scopes);
+        Assert.Contains("fra", scopes);
+        Assert.DoesNotContain("dxb", scopes);
+        Assert.DoesNotContain("tyo", scopes);
+        Assert.DoesNotContain("ord", scopes);
+    }
+
+    [Fact]
     public async Task GetPrefixesForProfileAsync_OutsideEurope_FiltersOutEuropeanRelays()
     {
         var service = CreateServiceWithSampleJson();

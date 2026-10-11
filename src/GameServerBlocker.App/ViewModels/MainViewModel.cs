@@ -68,6 +68,7 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.AllowAll => "All Allowed",
         BlockingProfile.MiddleEast => "Middle East Blocked",
         BlockingProfile.Asia => "Asia Blocked",
+        BlockingProfile.Europe => "Europe Blocked",
         BlockingProfile.OutsideEurope => "Europe Only",
         _ => "All Allowed"
     };
@@ -80,6 +81,7 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.AllowAll => $"{GameDisplayName}: All server regions allowed (no active blocking)",
         BlockingProfile.MiddleEast => $"{GameDisplayName}: Middle East servers blocked by Windows Firewall",
         BlockingProfile.Asia => $"{GameDisplayName}: Asia servers blocked by Windows Firewall",
+        BlockingProfile.Europe => $"{GameDisplayName}: Europe servers blocked by Windows Firewall",
         BlockingProfile.OutsideEurope => $"{GameDisplayName}: All servers outside Europe blocked by Windows Firewall",
         _ => $"{GameDisplayName}: Firewall status normal"
     };
@@ -649,6 +651,7 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.AllowAll => "All servers are allowed (no active blocks).",
         BlockingProfile.MiddleEast => $"{SelectedGame.DisplayName}: Middle East servers are now blocked.",
         BlockingProfile.Asia => $"{SelectedGame.DisplayName}: Asia servers are now blocked.",
+        BlockingProfile.Europe => $"{SelectedGame.DisplayName}: Europe servers are now blocked.",
         BlockingProfile.OutsideEurope => $"{SelectedGame.DisplayName}: Europe only (all other regions blocked).",
         _ => "Settings applied successfully."
     };

@@ -127,6 +127,10 @@ public class GoogleCloudDataServiceTests
         Assert.All(asia, p => Assert.StartsWith("asia-", p.Scope));
         Assert.DoesNotContain(asia, p => p.Scope.StartsWith("australia-"));
 
+        var europe = await service.GetPrefixesForProfileAsync(BlockingProfile.Europe);
+        Assert.NotEmpty(europe);
+        Assert.All(europe, p => Assert.StartsWith("europe-", p.Scope));
+
         var outsideEurope = await service.GetPrefixesForProfileAsync(BlockingProfile.OutsideEurope);
         Assert.NotEmpty(outsideEurope);
         Assert.DoesNotContain(outsideEurope, p => p.Scope.StartsWith("europe-"));

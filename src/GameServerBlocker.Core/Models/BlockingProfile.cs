@@ -23,5 +23,10 @@ public enum BlockingProfile
     /// <summary>
     /// Blocks regional Google Cloud server ranges outside Europe, forcing matchmaking to EU servers.
     /// </summary>
-    OutsideEurope = 3
+    OutsideEurope = 3,
+
+    /// <summary>
+    /// Blocks regional server ranges located in Europe.
+    /// </summary>
+    Europe = 4
 }

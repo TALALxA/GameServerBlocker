@@ -88,6 +88,25 @@ public class GameRegistryTests
         Assert.Null(registry.GetGame(string.Empty));
     }
 
+    [Fact]
+    public void GameRegistry_SupportedProfiles_ContainsEuropeBelowAsia()
+    {
+        var registry = CreateRegistry();
+
+        foreach (var game in registry.Games)
+        {
+            Assert.Equal(5, game.SupportedProfiles.Count);
+            Assert.Equal(BlockingProfile.AllowAll, game.SupportedProfiles[0].Profile);
+            Assert.Equal(BlockingProfile.MiddleEast, game.SupportedProfiles[1].Profile);
+            Assert.Equal(BlockingProfile.Asia, game.SupportedProfiles[2].Profile);
+            Assert.Equal(BlockingProfile.Europe, game.SupportedProfiles[3].Profile);
+            Assert.Equal(BlockingProfile.OutsideEurope, game.SupportedProfiles[4].Profile);
+
+            Assert.Equal("Block Europe", game.SupportedProfiles[3].Title);
+            Assert.Equal("Prevents matchmaking on Europe servers", game.SupportedProfiles[3].Subtitle);
+        }
+    }
+
     private static GameRegistry CreateRegistry()
     {
         var settings = new FakeSettings();

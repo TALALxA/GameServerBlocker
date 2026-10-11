@@ -59,6 +59,23 @@ public class ScopeClassifierTests
     }
 
     [Theory]
+    [InlineData("europe-west1", true)]
+    [InlineData("europe-west3", true)]
+    [InlineData("europe-north1", true)]
+    [InlineData("me-central2", false)]
+    [InlineData("asia-east1", false)]
+    [InlineData("us-central1", false)]
+    [InlineData("southamerica-east1", false)]
+    [InlineData("australia-southeast1", false)]
+    [InlineData("africa-south1", false)]
+    [InlineData("global", false)]
+    [InlineData("", false)]
+    public void MatchesProfile_Europe_BlocksRegionalEuropeAndExcludesOthers(string scope, bool expected)
+    {
+        Assert.Equal(expected, ScopeClassifier.MatchesProfile(BlockingProfile.Europe, scope));
+    }
+
+    [Theory]
     [InlineData("europe-west1", false)] // EU scopes NOT blocked
     [InlineData("europe-west3", false)]
     [InlineData("europe-north1", false)]

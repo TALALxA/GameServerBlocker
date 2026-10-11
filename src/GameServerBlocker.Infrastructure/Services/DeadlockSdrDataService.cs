@@ -145,6 +145,11 @@ public sealed class DeadlockSdrDataService : IServerDataSource
                 .DistinctBy(p => p.Network)
                 .ToList(),
 
+            BlockingProfile.Europe => feed.Prefixes
+                .Where(p => EuropeanPops.Contains(p.Scope))
+                .DistinctBy(p => p.Network)
+                .ToList(),
+
             BlockingProfile.OutsideEurope => feed.Prefixes
                 .Where(p => !EuropeanPops.Contains(p.Scope))
                 .DistinctBy(p => p.Network)
