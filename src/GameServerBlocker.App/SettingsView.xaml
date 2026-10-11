@@ -20,57 +20,23 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- TOP NAVIGATION HEADER BAR (Epic Games Launcher style) -->
+        <!-- TOP NAVIGATION HEADER BAR -->
         <Border Grid.Row="0"
                 Background="#141722"
                 BorderBrush="{StaticResource CardBorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="32,12,32,12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <!-- Left: Settings Page Title & Subtitle -->
-                    <ColumnDefinition Width="*" />
-                    <!-- Right: Back to Games Button -->
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Settings Page Title & Subtitle -->
-                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                    <TextBlock Text="Settings"
-                               FontSize="16"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource PrimaryTextBrush}" />
-                    <TextBlock Text="Application startup, system tray behavior, and application logs"
-                               FontSize="11"
-                               Foreground="{StaticResource SecondaryTextBrush}"
-                               Margin="0,2,0,0" />
-                </StackPanel>
-
-                <!-- Back to Games Button (Right Side) -->
-                <Button Grid.Column="1"
-                        x:Name="BackButton"
-                        Click="BackButton_Click"
-                        Command="{Binding DataContext.CloseSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        ToolTip="Return to games dashboard"
-                        Padding="14,6"
-                        VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Left Arrow Icon -->
-                        <Path Data="M 7,1 L 2,6 L 7,11"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              StrokeThickness="1.6"
-                              StrokeStartLineCap="Round"
-                              StrokeEndLineCap="Round"
-                              VerticalAlignment="Center"
-                              Margin="0,0,8,0" />
-                        <TextBlock Text="Back to Games"
-                                   FontWeight="SemiBold"
-                                   FontSize="12"
-                                   VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-            </Grid>
+                Padding="32,14,32,14">
+            <!-- Settings Page Title & Subtitle -->
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Settings"
+                           FontSize="16"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource PrimaryTextBrush}" />
+                <TextBlock Text="Application startup, system tray behavior, and application logs"
+                           FontSize="11"
+                           Foreground="{StaticResource SecondaryTextBrush}"
+                           Margin="0,2,0,0" />
+            </StackPanel>
         </Border>
 
         <!-- CONTENT AREA (Single-Page Layout) -->

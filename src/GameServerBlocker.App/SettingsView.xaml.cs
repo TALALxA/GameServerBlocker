@@ -20,12 +20,4 @@ public partial class SettingsView : UserControl
             }
         };
     }
-
-    private void BackButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (Window.GetWindow(this)?.DataContext is MainViewModel vm)
-        {
-            vm.CloseSettings();
-        }
-    }
 }

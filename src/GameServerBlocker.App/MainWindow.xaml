@@ -67,6 +67,46 @@
 
                 <!-- Right Caption Buttons Area -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch">
+                    <!-- Settings / Back Action Button -->
+                    <Button Command="{Binding ToggleSettingsCommand}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            VerticalAlignment="Center"
+                            Margin="0,0,8,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource TitleBarActionButtonStyle}">
+                                <Setter Property="ToolTip" Value="Settings" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSettingsViewActive}" Value="True">
+                                        <Setter Property="ToolTip" Value="Return to games dashboard" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <Grid>
+                            <!-- Dashboard Mode: Modern Gear Icon + "Settings" -->
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                        Visibility="{Binding IsSettingsViewActive, Converter={StaticResource InverseBoolToVisConverter}}">
+                                <Path Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Data="M 9.4,1.5 L 8.6,0.1 C 8.4,0 8.2,0 8,0 L 7,0 C 6.8,0 6.6,0.1 6.5,0.3 L 5.6,1.7 C 5.1,1.9 4.6,2.2 4.2,2.6 L 2.6,2 C 2.4,1.9 2.1,2 2,2.2 L 1.2,3.5 C 1,3.7 1.1,4 1.3,4.2 L 2.6,5.1 C 2.5,5.6 2.5,6.1 2.5,6.6 C 2.5,7.1 2.5,7.6 2.6,8.1 L 1.3,9 C 1.1,9.2 1,9.5 1.2,9.7 L 2,11 C 2.1,11.2 2.4,11.3 2.6,11.2 L 4.2,10.6 C 4.6,11 5.1,11.3 5.6,11.5 L 6.5,12.9 C 6.6,13.1 6.8,13.2 7,13.2 L 8,13.2 C 8.2,13.2 8.4,13.1 8.6,12.9 L 9.4,11.5 C 9.9,11.3 10.4,11 10.8,10.6 L 12.4,11.2 C 12.6,11.3 12.9,11.2 13,11 L 13.8,9.7 C 14,9.5 13.9,9.2 13.7,9 L 12.4,8.1 C 12.5,7.6 12.5,7.1 12.5,6.6 C 12.5,6.1 12.5,5.6 12.4,5.1 L 13.7,4.2 C 13.9,4 14,3.7 13.8,3.5 L 13,2.2 C 12.9,2 12.6,1.9 12.4,2 L 10.8,2.6 C 10.4,2.2 9.9,1.9 9.4,1.7 Z M 7.5,4 C 8.9,4 10,5.1 10,6.5 C 10,7.9 8.9,9 7.5,9 C 6.1,9 5,7.9 5,6.5 C 5,5.1 6.1,4 7.5,4 Z" />
+                                <TextBlock Text="Settings" VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <!-- Settings Active Mode: Left Arrow + "Back to Games" -->
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                        Visibility="{Binding IsSettingsViewActive, Converter={StaticResource BoolToVisConverter}}">
+                                <Path Width="8" Height="9" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M 6,1 L 1,6 L 6,11" />
+                                <TextBlock Text="Back to Games" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+
+                    <!-- Divider -->
+                    <Rectangle Width="1" Height="16" Fill="#282D3F" Margin="0,0,6,0" VerticalAlignment="Center" />
+
                     <!-- Minimize Button -->
                     <Button x:Name="MinimizeButton"
                             Click="MinimizeButton_Click"
@@ -135,8 +175,6 @@
                             <RowDefinition Height="Auto" />
                             <!-- Row 1: Game List -->
                             <RowDefinition Height="*" />
-                            <!-- Row 2: Bottom Settings Area -->
-                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <!-- Section Title: Select a game -->
@@ -157,13 +195,9 @@
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource GameSidebarButtonStyle}">
                                         <Style.Triggers>
-                                            <MultiDataTrigger>
-                                                <MultiDataTrigger.Conditions>
-                                                    <Condition Binding="{Binding IsOverwatchSelected}" Value="True" />
-                                                    <Condition Binding="{Binding IsSettingsViewActive}" Value="False" />
-                                                </MultiDataTrigger.Conditions>
+                                            <DataTrigger Binding="{Binding IsOverwatchSelected}" Value="True">
                                                 <Setter Property="Tag" Value="Active" />
-                                            </MultiDataTrigger>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Button.Style>
@@ -206,13 +240,9 @@
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource GameSidebarButtonStyle}">
                                         <Style.Triggers>
-                                            <MultiDataTrigger>
-                                                <MultiDataTrigger.Conditions>
-                                                    <Condition Binding="{Binding IsDeadlockSelected}" Value="True" />
-                                                    <Condition Binding="{Binding IsSettingsViewActive}" Value="False" />
-                                                </MultiDataTrigger.Conditions>
+                                            <DataTrigger Binding="{Binding IsDeadlockSelected}" Value="True">
                                                 <Setter Property="Tag" Value="Active" />
-                                            </MultiDataTrigger>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Button.Style>
@@ -247,55 +277,6 @@
                                 </Grid>
                             </Button>
                         </StackPanel>
-
-                        <!-- Bottom Settings Button Area -->
-                        <Border Grid.Row="2"
-                                BorderBrush="{StaticResource CardBorderBrush}"
-                                BorderThickness="0,1,0,0"
-                                Padding="8,10,8,12">
-                            <Button Command="{Binding ToggleSettingsCommand}"
-                                    ToolTip="Settings"
-                                    Height="44">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource GameSidebarButtonStyle}">
-                                        <Setter Property="Height" Value="44" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsSettingsViewActive}" Value="True">
-                                                <Setter Property="Tag" Value="Active" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <!-- Settings Gear Icon badge container -->
-                                    <Border Grid.Column="0"
-                                            Width="28" Height="28"
-                                            CornerRadius="6"
-                                            Background="#141923"
-                                            BorderBrush="#2A334A"
-                                            BorderThickness="1"
-                                            VerticalAlignment="Center">
-                                        <Path Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"
-                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                              Data="M 9.4,1.5 L 8.6,0.1 C 8.4,0 8.2,0 8,0 L 7,0 C 6.8,0 6.6,0.1 6.5,0.3 L 5.6,1.7 C 5.1,1.9 4.6,2.2 4.2,2.6 L 2.6,2 C 2.4,1.9 2.1,2 2,2.2 L 1.2,3.5 C 1,3.7 1.1,4 1.3,4.2 L 2.6,5.1 C 2.5,5.6 2.5,6.1 2.5,6.6 C 2.5,7.1 2.5,7.6 2.6,8.1 L 1.3,9 C 1.1,9.2 1,9.5 1.2,9.7 L 2,11 C 2.1,11.2 2.4,11.3 2.6,11.2 L 4.2,10.6 C 4.6,11 5.1,11.3 5.6,11.5 L 6.5,12.9 C 6.6,13.1 6.8,13.2 7,13.2 L 8,13.2 C 8.2,13.2 8.4,13.1 8.6,12.9 L 9.4,11.5 C 9.9,11.3 10.4,11 10.8,10.6 L 12.4,11.2 C 12.6,11.3 12.9,11.2 13,11 L 13.8,9.7 C 14,9.5 13.9,9.2 13.7,9 L 12.4,8.1 C 12.5,7.6 12.5,7.1 12.5,6.6 C 12.5,6.1 12.5,5.6 12.4,5.1 L 13.7,4.2 C 13.9,4 14,3.7 13.8,3.5 L 13,2.2 C 12.9,2 12.6,1.9 12.4,2 L 10.8,2.6 C 10.4,2.2 9.9,1.9 9.4,1.7 Z M 7.5,4 C 8.9,4 10,5.1 10,6.5 C 10,7.9 8.9,9 7.5,9 C 6.1,9 5,7.9 5,6.5 C 5,5.1 6.1,4 7.5,4 Z" />
-                                    </Border>
-
-                                    <!-- Settings Text -->
-                                    <TextBlock Grid.Column="1"
-                                               Text="Settings"
-                                               FontSize="13"
-                                               FontWeight="SemiBold"
-                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                               VerticalAlignment="Center"
-                                               Margin="10,0,0,0" />
-                                </Grid>
-                            </Button>
-                        </Border>
                     </Grid>
                 </Border>
 
