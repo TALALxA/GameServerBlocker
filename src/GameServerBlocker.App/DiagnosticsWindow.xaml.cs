@@ -14,6 +14,9 @@ public partial class DiagnosticsWindow : Window
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
 
     public DiagnosticsWindow(DiagnosticsViewModel viewModel)
@@ -25,6 +28,26 @@ public partial class DiagnosticsWindow : Window
 
     public DiagnosticsWindow() : this(App.Services?.GetService<DiagnosticsViewModel>()!)
     {
+    }
+
+    /// <summary>
+    /// Restores the window from minimized state, brings it to foreground, and activates it.
+    /// </summary>
+    public void RestoreAndActivate()
+    {
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Show();
+        Activate();
+
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
+        {
+            SetForegroundWindow(hwnd);
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
