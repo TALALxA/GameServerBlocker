@@ -240,74 +240,73 @@
 
                     <!-- TAB 2: STATUS -->
                     <TabItem Header="Status" Style="{StaticResource MinimalTabItemStyle}">
-                        <StackPanel Margin="0,0,4,0">
-                            <!-- Filter Status Card -->
-                            <Border Background="{StaticResource CardBackgroundBrush}"
-                                    BorderBrush="{StaticResource CardBorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="8"
-                                    Padding="18,16"
-                                    Margin="0,0,0,12">
-                                <StackPanel>
-                                    <TextBlock Text="Server Blocker"
-                                               FontSize="13"
-                                               FontWeight="SemiBold"
-                                               Foreground="{StaticResource PrimaryTextBrush}"
-                                               Margin="0,0,0,10" />
+                        <ItemsControl ItemsSource="{Binding GameStatuses}" Margin="0,0,4,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource CardBackgroundBrush}"
+                                            BorderBrush="{StaticResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="18,16"
+                                            Margin="0,0,0,12">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0"
+                                                           Text="{Binding DisplayName}"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                                           VerticalAlignment="Center" />
+                                                <Border Grid.Column="1"
+                                                        Visibility="{Binding HasActiveRules, Converter={StaticResource BoolToVisConverter}}"
+                                                        Background="{StaticResource ActiveBadgeBgBrush}"
+                                                        BorderBrush="{StaticResource ActiveBadgeBorderBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="4"
+                                                        Padding="8,2"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="Active"
+                                                               FontSize="10"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource ActiveBadgeTextBrush}" />
+                                                </Border>
+                                            </Grid>
 
-                                    <Grid Margin="0,2,0,6">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="140" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Filter:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
-                                        <TextBlock Grid.Column="1" Text="{Binding ActiveProfileText}" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
-                                    </Grid>
+                                            <Grid Margin="0,2,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="140" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Filter:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
+                                                <TextBlock Grid.Column="1" Text="{Binding FilterText}" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
+                                            </Grid>
 
-                                    <Grid Margin="0,2,0,2">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="140" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Firewall Rules:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
-                                        <TextBlock Grid.Column="1" Text="{Binding ActiveRuleCountText}" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
+                                            <Grid Margin="0,2,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="140" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Firewall Rules:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
+                                                <TextBlock Grid.Column="1" Text="{Binding FirewallRulesText}" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
+                                            </Grid>
 
-                            <!-- Server Lists Card -->
-                            <Border Background="{StaticResource CardBackgroundBrush}"
-                                    BorderBrush="{StaticResource CardBorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="8"
-                                    Padding="18,16">
-                                <StackPanel>
-                                    <TextBlock Text="Server Lists"
-                                               FontSize="13"
-                                               FontWeight="SemiBold"
-                                               Foreground="{StaticResource PrimaryTextBrush}"
-                                               Margin="0,0,0,10" />
-
-                                    <Grid Margin="0,2,0,6">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="140" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Overwatch 2:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
-                                        <TextBlock Grid.Column="1" Text="{Binding OverwatchStatusText}" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
-                                    </Grid>
-
-                                    <Grid Margin="0,2,0,2">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="140" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Deadlock:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
-                                        <TextBlock Grid.Column="1" Text="{Binding DeadlockStatusText}" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
+                                            <Grid Margin="0,2,0,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="140" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Server List:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
+                                                <TextBlock Grid.Column="1" Text="{Binding ServerListText}" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </TabItem>
                 </TabControl>
             </Grid>

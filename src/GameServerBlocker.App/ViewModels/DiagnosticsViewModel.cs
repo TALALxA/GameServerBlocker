@@ -24,6 +24,15 @@ public record GameDiagnosticsGroup(
     string ActiveExecutablePath,
     IReadOnlyList<DiagnosticsInstallationItem> Installations);
 
+public record GameStatusItem(
+    string GameId,
+    string DisplayName,
+    string FilterText,
+    string FirewallRulesText,
+    int ActiveRuleCount,
+    string ServerListText,
+    bool HasActiveRules);
+
 /// <summary>
 /// ViewModel driving the Diagnostics & Advanced technical view.
 /// </summary>
@@ -97,6 +106,7 @@ public partial class DiagnosticsViewModel : ObservableObject
 
     public ObservableCollection<DiagnosticsInstallationItem> Installations { get; } = new();
     public ObservableCollection<GameDiagnosticsGroup> GameGroups { get; } = new();
+    public ObservableCollection<GameStatusItem> GameStatuses { get; } = new();
 
     private readonly IStartupService? _startupService;
     private readonly ISettingsService? _settingsService;
@@ -148,6 +158,32 @@ public partial class DiagnosticsViewModel : ObservableObject
             _startWithWindows = _startupService?.IsStartWithWindowsEnabled() ?? s.StartWithWindows;
             _minimizeToTrayOnClose = s.MinimizeToTrayOnClose;
             _startMinimized = s.StartMinimized;
+        }
+
+        if (_gameRegistry != null)
+        {
+            foreach (var game in _gameRegistry.Games)
+            {
+                GameStatuses.Add(new GameStatusItem(
+                    game.Id,
+                    game.DisplayName,
+                    "Allow All Servers",
+                    "None",
+                    0,
+                    "Ready",
+                    false));
+            }
+        }
+        else
+        {
+            GameStatuses.Add(new GameStatusItem(
+                "overwatch",
+                "Overwatch 2",
+                "Allow All Servers",
+                "None",
+                0,
+                "Ready",
+                false));
         }
     }
 
@@ -260,6 +296,113 @@ public partial class DiagnosticsViewModel : ObservableObject
             else
             {
                 DeadlockStatusText = "Ready";
+            }
+
+            // 2c. Populate per-game status items
+            GameStatuses.Clear();
+            if (_gameRegistry != null)
+            {
+                foreach (var game in _gameRegistry.Games)
+                {
+                    var customPath = _settingsService?.Current.GetGameSettings(game.Id).CustomExecutablePath;
+                    string? activePath = !string.IsNullOrWhiteSpace(customPath) ? customPath : null;
+
+                    var gameRules = rules.Where(r => RuleBelongsToGame(r, game.Id, game.DisplayName, game.ExecutableName, activePath)).ToList();
+                    var gameActiveRules = gameRules.Where(r => r.Enabled && r.Metadata != null).ToList();
+
+                    int ruleCount = gameActiveRules.Count;
+                    string rulesText = ruleCount > 0 ? $"{ruleCount} Active" : "None";
+
+                    BlockingProfile gameProfile = BlockingProfile.AllowAll;
+                    if (gameActiveRules.Count > 0)
+                    {
+                        gameProfile = gameActiveRules
+                            .GroupBy(r => r.Metadata!.Profile)
+                            .OrderByDescending(g => g.Count())
+                            .First()
+                            .Key;
+                    }
+                    else if (!string.IsNullOrWhiteSpace(activePath))
+                    {
+                        gameProfile = await _firewallService.GetActiveProfileAsync(activePath);
+                    }
+
+                    string filterText = FormatProfileDisplayName(gameProfile);
+
+                    CloudFeed? gameFeed = null;
+                    if (game.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase))
+                    {
+                        gameFeed = _cloudDataService.LatestFeed ?? game.DataSource.LatestFeed;
+                    }
+                    else
+                    {
+                        gameFeed = game.DataSource.LatestFeed;
+                    }
+
+                    string listText = gameFeed != null
+                        ? (gameFeed.Prefixes.Count == 1 ? "Up to date (1 server)" : $"Up to date ({gameFeed.Prefixes.Count} servers)")
+                        : "Ready";
+
+                    if (game.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase))
+                    {
+                        OverwatchStatusText = listText;
+                    }
+                    else if (game.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase))
+                    {
+                        DeadlockStatusText = listText;
+                    }
+
+                    GameStatuses.Add(new GameStatusItem(
+                        game.Id,
+                        game.DisplayName,
+                        filterText,
+                        rulesText,
+                        ruleCount,
+                        listText,
+                        ruleCount > 0));
+                }
+            }
+            else
+            {
+                var customPath = _settingsService?.Current.GetGameSettings("overwatch").CustomExecutablePath;
+                string? activePath = !string.IsNullOrWhiteSpace(customPath) ? customPath : null;
+
+                var gameRules = rules.Where(r => RuleBelongsToGame(r, "overwatch", "Overwatch 2", "Overwatch.exe", activePath)).ToList();
+                var gameActiveRules = gameRules.Where(r => r.Enabled && r.Metadata != null).ToList();
+
+                int ruleCount = gameActiveRules.Count;
+                string rulesText = ruleCount > 0 ? $"{ruleCount} Active" : "None";
+
+                BlockingProfile gameProfile = BlockingProfile.AllowAll;
+                if (gameActiveRules.Count > 0)
+                {
+                    gameProfile = gameActiveRules
+                        .GroupBy(r => r.Metadata!.Profile)
+                        .OrderByDescending(g => g.Count())
+                        .First()
+                        .Key;
+                }
+                else if (!string.IsNullOrWhiteSpace(activePath))
+                {
+                    gameProfile = await _firewallService.GetActiveProfileAsync(activePath);
+                }
+
+                string filterText = FormatProfileDisplayName(gameProfile);
+                var owFeed = _cloudDataService.LatestFeed;
+                string listText = owFeed != null
+                    ? (owFeed.Prefixes.Count == 1 ? "Up to date (1 server)" : $"Up to date ({owFeed.Prefixes.Count} servers)")
+                    : "Ready";
+
+                OverwatchStatusText = listText;
+
+                GameStatuses.Add(new GameStatusItem(
+                    "overwatch",
+                    "Overwatch 2",
+                    filterText,
+                    rulesText,
+                    ruleCount,
+                    listText,
+                    ruleCount > 0));
             }
 
             // 3. Query installations
@@ -393,5 +536,53 @@ public partial class DiagnosticsViewModel : ObservableObject
         {
             _logger?.LogError(ex, "Failed to open logs directory.");
         }
+    }
+
+    public static string FormatProfileDisplayName(BlockingProfile profile) => profile switch
+    {
+        BlockingProfile.AllowAll => "Allow All Servers",
+        BlockingProfile.MiddleEast => "Block Middle East",
+        BlockingProfile.Asia => "Block Asia",
+        BlockingProfile.OutsideEurope => "Europe Only",
+        _ => profile.ToString()
+    };
+
+    public static bool RuleBelongsToGame(InstalledRuleInfo rule, string gameId, string displayName, string exeName, string? activePath)
+    {
+        if (!string.IsNullOrWhiteSpace(activePath) &&
+            string.Equals(rule.ProgramPath, activePath, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(rule.ProgramPath))
+        {
+            var ruleExe = Path.GetFileName(rule.ProgramPath);
+            if (ruleExe.Equals(exeName, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase) &&
+                (ruleExe.Equals("deadlock.exe", StringComparison.OrdinalIgnoreCase) ||
+                 ruleExe.Equals("project8.exe", StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(rule.Name))
+        {
+            var resolvedName = FirewallRuleChunker.ResolveGameDisplayName(exeName);
+            if (rule.Name.IndexOf($" - {resolvedName} - ", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                rule.Name.IndexOf($" - {displayName} - ", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                (gameId.Equals("overwatch", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Overwatch", StringComparison.OrdinalIgnoreCase) >= 0) ||
+                (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Deadlock", StringComparison.OrdinalIgnoreCase) >= 0))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

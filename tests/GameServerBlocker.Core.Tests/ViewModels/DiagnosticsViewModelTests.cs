@@ -348,4 +348,171 @@ public class DiagnosticsViewModelTests
         await vm.LoadDiagnosticsAsync();
         Assert.False(vm.StartWithWindows);
     }
+
+    [Fact]
+    public async Task LoadDiagnosticsAsync_PopulatesPerGameStatus_WithIndependentFirewallRulesAndLists()
+    {
+        var firewall = new FakeFirewallService();
+        var cloud = new FakeCloudDataService
+        {
+            LatestFeed = new CloudFeed("ow1", "2026-10-10", DateTimeOffset.UtcNow, new List<CloudPrefix>
+            {
+                new(IPNetwork.Parse("34.166.0.0/16"), "me-central1", "Google", false),
+                new(IPNetwork.Parse("2600:1900::/32"), "me-central1", "Google", true)
+            })
+        };
+        var owLocator = new FakeOverwatchLocator();
+
+        // Add 2 Overwatch rules
+        var owMeta = new FirewallRuleMetadata(BlockingProfile.MiddleEast, "gen_ow", 1, 1, RuleDirection.Outbound);
+        firewall.ManagedRules.Add(new InstalledRuleInfo(
+            Name: "GameServerBlocker - Overwatch - Block Middle East - Outbound - gen_ow - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"C:\Games\Overwatch\_retail_\Overwatch.exe",
+            RemoteAddressesString: "34.166.0.0/16",
+            Enabled: true,
+            Description: owMeta.Format(),
+            Metadata: owMeta));
+
+        var deadlockFeed = new CloudFeed("dl1", "2026-10-10", DateTimeOffset.UtcNow, new List<CloudPrefix>
+        {
+            new(IPNetwork.Parse("155.133.248.0/24"), "dxb", "Valve SDR", false)
+        });
+
+        var fakeDeadlockSource = new FakeServerDataSource("Steam Datagram Relay", deadlockFeed);
+        var fakeDeadlockLocator = new FakeGameLocator(new List<GameInstallation>
+        {
+            new(@"D:\Steam\steamapps\common\Deadlock\game\bin\win64\project8.exe", GameInstallSource.SteamLibrary, Exists: true)
+        });
+
+        var owGame = new GameDefinition(
+            Id: "overwatch",
+            DisplayName: "Overwatch 2",
+            ExecutableName: "Overwatch.exe",
+            SteamAppId: 2357570,
+            SupportedProfiles: Array.Empty<ProfileDefinition>(),
+            DataSource: cloud,
+            Locator: new FakeGameLocator(new List<GameInstallation>
+            {
+                new(@"C:\Games\Overwatch\_retail_\Overwatch.exe", GameInstallSource.BattleNetRegistry, Exists: true)
+            }));
+
+        var dlGame = new GameDefinition(
+            Id: "deadlock",
+            DisplayName: "Deadlock",
+            ExecutableName: "project8.exe",
+            SteamAppId: 1422450,
+            SupportedProfiles: Array.Empty<ProfileDefinition>(),
+            DataSource: fakeDeadlockSource,
+            Locator: fakeDeadlockLocator);
+
+        var registry = new FakeGameRegistry(new[] { owGame, dlGame });
+        var vm = new DiagnosticsViewModel(firewall, cloud, owLocator, registry);
+
+        await vm.LoadDiagnosticsAsync();
+
+        Assert.Equal(2, vm.GameStatuses.Count);
+
+        var owStatus = vm.GameStatuses.First(g => g.GameId == "overwatch");
+        Assert.Equal("Overwatch 2", owStatus.DisplayName);
+        Assert.Equal("Block Middle East", owStatus.FilterText);
+        Assert.Equal("1 Active", owStatus.FirewallRulesText);
+        Assert.Equal(1, owStatus.ActiveRuleCount);
+        Assert.True(owStatus.HasActiveRules);
+        Assert.Equal("Up to date (2 servers)", owStatus.ServerListText);
+
+        var dlStatus = vm.GameStatuses.First(g => g.GameId == "deadlock");
+        Assert.Equal("Deadlock", dlStatus.DisplayName);
+        Assert.Equal("Allow All Servers", dlStatus.FilterText);
+        Assert.Equal("None", dlStatus.FirewallRulesText);
+        Assert.Equal(0, dlStatus.ActiveRuleCount);
+        Assert.False(dlStatus.HasActiveRules);
+        Assert.Equal("Up to date (1 server)", dlStatus.ServerListText);
+    }
+
+    [Fact]
+    public async Task LoadDiagnosticsAsync_PopulatesPerGameStatus_WhenBothGamesHaveActiveRules()
+    {
+        var firewall = new FakeFirewallService();
+        var cloud = new FakeCloudDataService
+        {
+            LatestFeed = new CloudFeed("ow1", "2026-10-10", DateTimeOffset.UtcNow, new List<CloudPrefix>
+            {
+                new(IPNetwork.Parse("34.166.0.0/16"), "me-central1", "Google", false)
+            })
+        };
+        var owLocator = new FakeOverwatchLocator();
+
+        // Overwatch rule: Asia
+        var owMeta = new FirewallRuleMetadata(BlockingProfile.Asia, "gen_ow2", 1, 1, RuleDirection.Outbound);
+        firewall.ManagedRules.Add(new InstalledRuleInfo(
+            Name: "GameServerBlocker - Overwatch - Block Asia - Outbound - gen_ow2 - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"C:\Games\Overwatch\_retail_\Overwatch.exe",
+            RemoteAddressesString: "34.166.0.0/16",
+            Enabled: true,
+            Description: owMeta.Format(),
+            Metadata: owMeta));
+
+        // Deadlock rule: Europe Only
+        var dlMeta = new FirewallRuleMetadata(BlockingProfile.OutsideEurope, "gen_dl", 1, 1, RuleDirection.Outbound);
+        firewall.ManagedRules.Add(new InstalledRuleInfo(
+            Name: "GameServerBlocker - Deadlock - Europe Only - Outbound - gen_dl - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"D:\Steam\steamapps\common\Deadlock\game\bin\win64\project8.exe",
+            RemoteAddressesString: "155.133.248.0/24",
+            Enabled: true,
+            Description: dlMeta.Format(),
+            Metadata: dlMeta));
+
+        var deadlockFeed = new CloudFeed("dl1", "2026-10-10", DateTimeOffset.UtcNow, new List<CloudPrefix>
+        {
+            new(IPNetwork.Parse("155.133.248.0/24"), "dxb", "Valve SDR", false)
+        });
+
+        var fakeDeadlockSource = new FakeServerDataSource("Steam Datagram Relay", deadlockFeed);
+        var fakeDeadlockLocator = new FakeGameLocator(new List<GameInstallation>
+        {
+            new(@"D:\Steam\steamapps\common\Deadlock\game\bin\win64\project8.exe", GameInstallSource.SteamLibrary, Exists: true)
+        });
+
+        var owGame = new GameDefinition(
+            Id: "overwatch",
+            DisplayName: "Overwatch 2",
+            ExecutableName: "Overwatch.exe",
+            SteamAppId: 2357570,
+            SupportedProfiles: Array.Empty<ProfileDefinition>(),
+            DataSource: cloud,
+            Locator: new FakeGameLocator(new List<GameInstallation>
+            {
+                new(@"C:\Games\Overwatch\_retail_\Overwatch.exe", GameInstallSource.BattleNetRegistry, Exists: true)
+            }));
+
+        var dlGame = new GameDefinition(
+            Id: "deadlock",
+            DisplayName: "Deadlock",
+            ExecutableName: "project8.exe",
+            SteamAppId: 1422450,
+            SupportedProfiles: Array.Empty<ProfileDefinition>(),
+            DataSource: fakeDeadlockSource,
+            Locator: fakeDeadlockLocator);
+
+        var registry = new FakeGameRegistry(new[] { owGame, dlGame });
+        var vm = new DiagnosticsViewModel(firewall, cloud, owLocator, registry);
+
+        await vm.LoadDiagnosticsAsync();
+
+        var owStatus = vm.GameStatuses.First(g => g.GameId == "overwatch");
+        Assert.Equal("Block Asia", owStatus.FilterText);
+        Assert.Equal("1 Active", owStatus.FirewallRulesText);
+        Assert.True(owStatus.HasActiveRules);
+
+        var dlStatus = vm.GameStatuses.First(g => g.GameId == "deadlock");
+        Assert.Equal("Europe Only", dlStatus.FilterText);
+        Assert.Equal("1 Active", dlStatus.FirewallRulesText);
+        Assert.True(dlStatus.HasActiveRules);
+    }
 }
