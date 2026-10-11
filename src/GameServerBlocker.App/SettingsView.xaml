@@ -163,7 +163,7 @@
                                     Margin="16,0,0,0"
                                     Padding="16,6" />
                         </Grid>
-                        <TextBlock Text="Logs are automatically deleted after 7 days or when the maximum size is reached."
+                        <TextBlock Text="Logs are automatically deleted after 7 days or when the maximum size is reached (10 MB)."
                                    FontSize="11"
                                    Foreground="{StaticResource SecondaryTextBrush}"
                                    Margin="0,10,0,0" />
