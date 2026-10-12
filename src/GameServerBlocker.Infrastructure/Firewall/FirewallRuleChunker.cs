@@ -121,6 +121,7 @@ public static class FirewallRuleChunker
         BlockingProfile.MiddleEast => "Block Middle East",
         BlockingProfile.Asia => "Block Asia",
         BlockingProfile.Europe => "Block Europe",
+        BlockingProfile.NorthAmerica => "Block North America",
         BlockingProfile.OutsideEurope => "Europe Only",
         BlockingProfile.OutsideMiddleEast => "Middle East Only",
         BlockingProfile.OutsideAsia => "Asia Only",

@@ -17,7 +17,7 @@ public partial record FirewallRuleMetadata(
     public const string MarkerSuffix = "]";
 
     private static readonly Regex MetadataRegex = new(
-        @"\[gsb:v1;profile=(?<profile>[a-zA-Z0-9]+);gen=(?<gen>[a-zA-Z0-9_-]+);chunk=(?<chunk>\d+)/(?<total>\d+);dir=(?<dir>Inbound|Outbound)\]",
+        @"\[gsb:v1;profile=(?<profile>[a-zA-Z0-9_, -]+);gen=(?<gen>[a-zA-Z0-9_-]+);chunk=(?<chunk>\d+)/(?<total>\d+);dir=(?<dir>Inbound|Outbound)\]",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>

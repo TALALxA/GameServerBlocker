@@ -36,18 +36,38 @@ public static partial class ScopeClassifier
 
         return profile switch
         {
-            BlockingProfile.AllowAll => false,
             BlockingProfile.MiddleEast => normalizedScope.StartsWith("me-", StringComparison.Ordinal),
             BlockingProfile.Asia => normalizedScope.StartsWith("asia-", StringComparison.Ordinal)
                                     && !normalizedScope.StartsWith("australia-", StringComparison.Ordinal),
             BlockingProfile.Europe => normalizedScope.StartsWith("europe-", StringComparison.Ordinal),
+            BlockingProfile.NorthAmerica => normalizedScope.StartsWith("us-", StringComparison.Ordinal)
+                                            || normalizedScope.StartsWith("northamerica-", StringComparison.Ordinal),
             BlockingProfile.OutsideEurope => !normalizedScope.StartsWith("europe-", StringComparison.Ordinal),
             BlockingProfile.OutsideMiddleEast => !normalizedScope.StartsWith("me-", StringComparison.Ordinal),
             BlockingProfile.OutsideAsia => !(normalizedScope.StartsWith("asia-", StringComparison.Ordinal)
                                             && !normalizedScope.StartsWith("australia-", StringComparison.Ordinal)),
             BlockingProfile.AllRegions => true,
-            _ => false
+            _ => MatchesDynamicProfile(profile, normalizedScope)
         };
+    }
+
+    private static bool MatchesDynamicProfile(BlockingProfile profile, string normalizedScope)
+    {
+        if (profile.HasFlag(BlockingProfile.MiddleEast) && normalizedScope.StartsWith("me-", StringComparison.Ordinal))
+            return true;
+
+        if (profile.HasFlag(BlockingProfile.Asia) && normalizedScope.StartsWith("asia-", StringComparison.Ordinal)
+            && !normalizedScope.StartsWith("australia-", StringComparison.Ordinal))
+            return true;
+
+        if (profile.HasFlag(BlockingProfile.Europe) && normalizedScope.StartsWith("europe-", StringComparison.Ordinal))
+            return true;
+
+        if (profile.HasFlag(BlockingProfile.NorthAmerica) && (normalizedScope.StartsWith("us-", StringComparison.Ordinal)
+            || normalizedScope.StartsWith("northamerica-", StringComparison.Ordinal)))
+            return true;
+
+        return false;
     }
 
     /// <summary>

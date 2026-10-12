@@ -3,45 +3,51 @@ namespace GameServerBlocker.Core.Models;
 /// <summary>
 /// Predefined blocking profiles supported for Overwatch in GameServer Blocker.
 /// </summary>
+[Flags]
 public enum BlockingProfile
 {
     /// <summary>
-    /// Default state: No firewall blocking rules active for Overwatch.
+    /// Default state: No firewall blocking rules active for game.
     /// </summary>
     AllowAll = 0,
 
     /// <summary>
-    /// Blocks Middle East regional Google Cloud server ranges (me-*).
+    /// Blocks Middle East regional server ranges.
     /// </summary>
-    MiddleEast = 1,
+    MiddleEast = 1 << 0,
 
     /// <summary>
-    /// Blocks Asia regional Google Cloud server ranges (asia-*), excluding Australia.
+    /// Blocks Asia regional server ranges.
     /// </summary>
-    Asia = 2,
+    Asia = 1 << 1,
 
     /// <summary>
-    /// Blocks regional Google Cloud server ranges outside Europe, forcing matchmaking to EU servers.
+    /// Blocks regional server ranges outside Europe (Middle East + Asia).
     /// </summary>
     OutsideEurope = 3,
 
     /// <summary>
     /// Blocks regional server ranges located in Europe.
     /// </summary>
-    Europe = 4,
+    Europe = 1 << 2,
 
     /// <summary>
-    /// Blocks regional server ranges outside Middle East, forcing matchmaking to ME servers.
+    /// Blocks regional server ranges outside Asia (Middle East + Europe).
     /// </summary>
-    OutsideMiddleEast = 5,
+    OutsideAsia = 5,
 
     /// <summary>
-    /// Blocks regional server ranges outside Asia, forcing matchmaking to Asia servers.
+    /// Blocks regional server ranges outside Middle East (Asia + Europe).
     /// </summary>
-    OutsideAsia = 6,
+    OutsideMiddleEast = 6,
+
+    /// <summary>
+    /// Blocks North America regional server ranges.
+    /// </summary>
+    NorthAmerica = 1 << 3,
 
     /// <summary>
     /// Blocks all regional server ranges across supported regions.
     /// </summary>
-    AllRegions = 7
+    AllRegions = MiddleEast | Asia | Europe | NorthAmerica
 }

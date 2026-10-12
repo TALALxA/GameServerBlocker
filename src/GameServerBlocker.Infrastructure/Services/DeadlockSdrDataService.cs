@@ -53,6 +53,17 @@ public sealed class DeadlockSdrDataService : IServerDataSource
         "fsn"  // Falkenstein
     };
 
+    private static readonly HashSet<string> NorthAmericanPops = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "iad", // Sterling (Virginia)
+        "ord", // Chicago
+        "atl", // Atlanta
+        "dfw", // Dallas
+        "lax", // Los Angeles
+        "sea", // Seattle
+        "eat"  // Wenatchee
+    };
+
     private readonly HttpClient _httpClient;
     private readonly ILogger<DeadlockSdrDataService>? _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -150,6 +161,11 @@ public sealed class DeadlockSdrDataService : IServerDataSource
                 .DistinctBy(p => p.Network)
                 .ToList(),
 
+            BlockingProfile.NorthAmerica => feed.Prefixes
+                .Where(p => NorthAmericanPops.Contains(p.Scope))
+                .DistinctBy(p => p.Network)
+                .ToList(),
+
             BlockingProfile.OutsideEurope => feed.Prefixes
                 .Where(p => !EuropeanPops.Contains(p.Scope))
                 .DistinctBy(p => p.Network)
@@ -166,12 +182,27 @@ public sealed class DeadlockSdrDataService : IServerDataSource
                 .ToList(),
 
             BlockingProfile.AllRegions => feed.Prefixes
-                .Where(p => MiddleEastPops.Contains(p.Scope) || AsianPops.Contains(p.Scope) || EuropeanPops.Contains(p.Scope))
+                .Where(p => MiddleEastPops.Contains(p.Scope) || AsianPops.Contains(p.Scope) || EuropeanPops.Contains(p.Scope) || NorthAmericanPops.Contains(p.Scope))
                 .DistinctBy(p => p.Network)
                 .ToList(),
 
-            _ => Array.Empty<CloudPrefix>()
+            _ => GetPrefixesForDynamicProfile(feed, profile)
         };
+    }
+
+    private static IReadOnlyList<CloudPrefix> GetPrefixesForDynamicProfile(CloudFeed feed, BlockingProfile profile)
+    {
+        var result = new List<CloudPrefix>();
+        if (profile.HasFlag(BlockingProfile.MiddleEast))
+            result.AddRange(feed.Prefixes.Where(p => MiddleEastPops.Contains(p.Scope)));
+        if (profile.HasFlag(BlockingProfile.Asia))
+            result.AddRange(feed.Prefixes.Where(p => AsianPops.Contains(p.Scope)));
+        if (profile.HasFlag(BlockingProfile.Europe))
+            result.AddRange(feed.Prefixes.Where(p => EuropeanPops.Contains(p.Scope)));
+        if (profile.HasFlag(BlockingProfile.NorthAmerica))
+            result.AddRange(feed.Prefixes.Where(p => NorthAmericanPops.Contains(p.Scope)));
+
+        return result.DistinctBy(p => p.Network).ToList();
     }
 
     /// <summary>

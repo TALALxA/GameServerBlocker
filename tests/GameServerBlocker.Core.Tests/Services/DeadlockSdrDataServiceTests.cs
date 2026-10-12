@@ -99,6 +99,16 @@ public class DeadlockSdrDataServiceTests
     }
 
     [Fact]
+    public async Task GetPrefixesForProfileAsync_NorthAmerica_ReturnsOnlyNorthAmericanRelays()
+    {
+        var service = CreateServiceWithSampleJson();
+        var prefixes = await service.GetPrefixesForProfileAsync(BlockingProfile.NorthAmerica);
+
+        Assert.Single(prefixes);
+        Assert.Equal("ord", prefixes[0].Scope);
+    }
+
+    [Fact]
     public async Task GetPrefixesForProfileAsync_OutsideEurope_FiltersOutEuropeanRelays()
     {
         var service = CreateServiceWithSampleJson();

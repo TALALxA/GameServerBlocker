@@ -76,6 +76,21 @@ public class ScopeClassifierTests
     }
 
     [Theory]
+    [InlineData("us-central1", true)]
+    [InlineData("us-east1", true)]
+    [InlineData("us-west2", true)]
+    [InlineData("northamerica-northeast1", true)]
+    [InlineData("europe-west1", false)]
+    [InlineData("me-central2", false)]
+    [InlineData("asia-east1", false)]
+    [InlineData("global", false)]
+    [InlineData("", false)]
+    public void MatchesProfile_NorthAmerica_MatchesUsAndNorthAmericaPrefixes(string scope, bool expected)
+    {
+        Assert.Equal(expected, ScopeClassifier.MatchesProfile(BlockingProfile.NorthAmerica, scope));
+    }
+
+    [Theory]
     [InlineData("europe-west1", false)] // EU scopes NOT blocked
     [InlineData("europe-west3", false)]
     [InlineData("europe-north1", false)]
