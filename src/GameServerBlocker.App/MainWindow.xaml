@@ -581,7 +581,7 @@
                                            FontSize="15"
                                            FontWeight="SemiBold"
                                            Foreground="{StaticResource PrimaryTextBrush}" />
-                                <TextBlock Text="Prevents matchmaking on the selected region"
+                                <TextBlock Text="Prevents matchmaking on the selected server"
                                            FontSize="12"
                                            Foreground="{StaticResource SecondaryTextBrush}"
                                            Margin="0,3,0,0" />
@@ -664,7 +664,7 @@
                                            FontSize="15"
                                            FontWeight="SemiBold"
                                            Foreground="{StaticResource PrimaryTextBrush}" />
-                                <TextBlock Text="Blocks other regions to force matches on this server"
+                                <TextBlock Text="Blocks all other regions to force matches on the selected server"
                                            FontSize="12"
                                            Foreground="{StaticResource SecondaryTextBrush}"
                                            Margin="0,3,0,0" />

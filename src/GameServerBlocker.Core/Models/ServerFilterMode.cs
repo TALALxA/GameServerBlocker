@@ -11,12 +11,12 @@ public enum ServerFilterMode
     AllowAll = 0,
 
     /// <summary>
-    /// Prevents matchmaking on a specific selected region.
+    /// Prevents matchmaking on a specific selected server.
     /// </summary>
     BlockRegion = 1,
 
     /// <summary>
-    /// Forces matchmaking onto a specific region by blocking outside regions.
+    /// Forces matchmaking onto a specific selected server by blocking all other regions.
     /// </summary>
     AllowOnlyRegion = 2
 }
