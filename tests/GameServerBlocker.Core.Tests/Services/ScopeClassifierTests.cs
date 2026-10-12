@@ -93,6 +93,35 @@ public class ScopeClassifierTests
     }
 
     [Theory]
+    [InlineData("me-central1", false)]  // ME scopes NOT blocked
+    [InlineData("me-central2", false)]
+    [InlineData("me-west1", false)]
+    [InlineData("europe-west1", true)]  // Non-ME scopes blocked
+    [InlineData("asia-east1", true)]
+    [InlineData("us-central1", true)]
+    [InlineData("global", false)]
+    [InlineData("", false)]
+    public void MatchesProfile_OutsideMiddleEast_BlocksRegionalOutsideMiddleEast(string scope, bool expected)
+    {
+        Assert.Equal(expected, ScopeClassifier.MatchesProfile(BlockingProfile.OutsideMiddleEast, scope));
+    }
+
+    [Theory]
+    [InlineData("asia-east1", false)]      // Asia scopes NOT blocked
+    [InlineData("asia-northeast1", false)]
+    [InlineData("asia-south1", false)]
+    [InlineData("australia-southeast1", true)] // Australia is excluded from Asia, so it IS blocked outside Asia
+    [InlineData("europe-west1", true)]
+    [InlineData("me-central2", true)]
+    [InlineData("us-central1", true)]
+    [InlineData("global", false)]
+    [InlineData("", false)]
+    public void MatchesProfile_OutsideAsia_BlocksRegionalOutsideAsia(string scope, bool expected)
+    {
+        Assert.Equal(expected, ScopeClassifier.MatchesProfile(BlockingProfile.OutsideAsia, scope));
+    }
+
+    [Theory]
     [InlineData("europe-west1")]
     [InlineData("me-central2")]
     [InlineData("asia-east1")]

@@ -55,10 +55,86 @@ public partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(FirewallStatusTooltip))]
     private BlockingProfile _activeProfile = BlockingProfile.AllowAll;
 
+    private bool _isSyncingProfile;
+
+    partial void OnActiveProfileChanged(BlockingProfile value)
+    {
+        if (_isSyncingProfile) return;
+        _isSyncingProfile = true;
+        try
+        {
+            SyncModeFromProfile(value, updateSelection: false);
+        }
+        finally
+        {
+            _isSyncingProfile = false;
+        }
+    }
+
+    partial void OnSelectedProfileChanged(BlockingProfile value)
+    {
+        if (_isSyncingProfile) return;
+        _isSyncingProfile = true;
+        try
+        {
+            SyncModeFromSelectedProfile(value);
+        }
+        finally
+        {
+            _isSyncingProfile = false;
+        }
+    }
+
     /// <summary>
     /// Gets whether any blocking firewall rules are active.
     /// </summary>
     public bool IsFirewallActive => ActiveProfile != BlockingProfile.AllowAll;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAllowAllSelected))]
+    [NotifyPropertyChangedFor(nameof(IsBlockRegionSelected))]
+    [NotifyPropertyChangedFor(nameof(IsAllowOnlyRegionSelected))]
+    private ServerFilterMode _selectedFilterMode = ServerFilterMode.AllowAll;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAllowAllActive))]
+    [NotifyPropertyChangedFor(nameof(IsBlockRegionActive))]
+    [NotifyPropertyChangedFor(nameof(IsAllowOnlyRegionActive))]
+    private ServerFilterMode _activeFilterMode = ServerFilterMode.AllowAll;
+
+    [ObservableProperty]
+    private string _selectedBlockRegion = "Middle East";
+
+    [ObservableProperty]
+    private string _selectedAllowOnlyRegion = "Europe";
+
+    public IReadOnlyList<string> AvailableBlockRegions { get; } = new[] { "Middle East", "Asia", "Europe" };
+
+    public IReadOnlyList<string> AvailableAllowOnlyRegions { get; } = new[] { "Europe", "Middle East", "Asia" };
+
+    public bool IsAllowAllSelected => SelectedFilterMode == ServerFilterMode.AllowAll;
+    public bool IsBlockRegionSelected => SelectedFilterMode == ServerFilterMode.BlockRegion;
+    public bool IsAllowOnlyRegionSelected => SelectedFilterMode == ServerFilterMode.AllowOnlyRegion;
+
+    public bool IsAllowAllActive => ActiveProfile == BlockingProfile.AllowAll;
+    public bool IsBlockRegionActive => ActiveProfile is BlockingProfile.MiddleEast or BlockingProfile.Asia or BlockingProfile.Europe;
+    public bool IsAllowOnlyRegionActive => ActiveProfile is BlockingProfile.OutsideEurope or BlockingProfile.OutsideMiddleEast or BlockingProfile.OutsideAsia;
+
+    partial void OnSelectedBlockRegionChanged(string value)
+    {
+        if (SelectedFilterMode == ServerFilterMode.BlockRegion)
+        {
+            SyncSelectedProfileFromMode();
+        }
+    }
+
+    partial void OnSelectedAllowOnlyRegionChanged(string value)
+    {
+        if (SelectedFilterMode == ServerFilterMode.AllowOnlyRegion)
+        {
+            SyncSelectedProfileFromMode();
+        }
+    }
 
     /// <summary>
     /// Gets a concise title bar status text for the active firewall profile.
@@ -70,6 +146,8 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.Asia => "Asia Blocked",
         BlockingProfile.Europe => "Europe Blocked",
         BlockingProfile.OutsideEurope => "Europe Only",
+        BlockingProfile.OutsideMiddleEast => "Middle East Only",
+        BlockingProfile.OutsideAsia => "Asia Only",
         _ => "All Allowed"
     };
 
@@ -83,6 +161,8 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.Asia => $"{GameDisplayName}: Asia servers blocked by Windows Firewall",
         BlockingProfile.Europe => $"{GameDisplayName}: Europe servers blocked by Windows Firewall",
         BlockingProfile.OutsideEurope => $"{GameDisplayName}: All servers outside Europe blocked by Windows Firewall",
+        BlockingProfile.OutsideMiddleEast => $"{GameDisplayName}: All servers outside Middle East blocked by Windows Firewall",
+        BlockingProfile.OutsideAsia => $"{GameDisplayName}: All servers outside Asia blocked by Windows Firewall",
         _ => $"{GameDisplayName}: Firewall status normal"
     };
 
@@ -155,6 +235,8 @@ public partial class MainViewModel : ObservableObject
         {
             ProfileCards.Add(ProfileCardViewModel.FromDefinition(def));
         }
+
+        SyncModeFromProfile(_activeProfile, updateSelection: true);
     }
 
     /// <summary>
@@ -297,14 +379,144 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public void SelectFilterMode(string modeName)
+    {
+        if (IsBusy) return;
+
+        if (Enum.TryParse<ServerFilterMode>(modeName, ignoreCase: true, out var mode))
+        {
+            SelectedFilterMode = mode;
+            SyncSelectedProfileFromMode();
+        }
+    }
+
+    [RelayCommand]
     public void SelectProfile(ProfileCardViewModel? card)
     {
         if (card == null || IsBusy)
             return;
 
         SelectedProfile = card.Profile;
+        SyncModeFromSelectedProfile(card.Profile);
         UpdateCardsSelectedState();
         ApplySettingsCommand.NotifyCanExecuteChanged();
+    }
+
+    public void SyncSelectedProfileFromMode()
+    {
+        if (_isSyncingProfile) return;
+        _isSyncingProfile = true;
+        try
+        {
+            SelectedProfile = SelectedFilterMode switch
+            {
+                ServerFilterMode.AllowAll => BlockingProfile.AllowAll,
+                ServerFilterMode.BlockRegion => SelectedBlockRegion switch
+                {
+                    "Asia" => BlockingProfile.Asia,
+                    "Europe" => BlockingProfile.Europe,
+                    _ => BlockingProfile.MiddleEast
+                },
+                ServerFilterMode.AllowOnlyRegion => SelectedAllowOnlyRegion switch
+                {
+                    "Middle East" => BlockingProfile.OutsideMiddleEast,
+                    "Asia" => BlockingProfile.OutsideAsia,
+                    _ => BlockingProfile.OutsideEurope
+                },
+                _ => BlockingProfile.AllowAll
+            };
+
+            UpdateCardsSelectedState();
+            ApplySettingsCommand.NotifyCanExecuteChanged();
+        }
+        finally
+        {
+            _isSyncingProfile = false;
+        }
+    }
+
+    public void SyncModeFromProfile(BlockingProfile profile, bool updateSelection = true)
+    {
+        switch (profile)
+        {
+            case BlockingProfile.AllowAll:
+                ActiveFilterMode = ServerFilterMode.AllowAll;
+                break;
+            case BlockingProfile.MiddleEast:
+                ActiveFilterMode = ServerFilterMode.BlockRegion;
+                SelectedBlockRegion = "Middle East";
+                break;
+            case BlockingProfile.Asia:
+                ActiveFilterMode = ServerFilterMode.BlockRegion;
+                SelectedBlockRegion = "Asia";
+                break;
+            case BlockingProfile.Europe:
+                ActiveFilterMode = ServerFilterMode.BlockRegion;
+                SelectedBlockRegion = "Europe";
+                break;
+            case BlockingProfile.OutsideEurope:
+                ActiveFilterMode = ServerFilterMode.AllowOnlyRegion;
+                SelectedAllowOnlyRegion = "Europe";
+                break;
+            case BlockingProfile.OutsideMiddleEast:
+                ActiveFilterMode = ServerFilterMode.AllowOnlyRegion;
+                SelectedAllowOnlyRegion = "Middle East";
+                break;
+            case BlockingProfile.OutsideAsia:
+                ActiveFilterMode = ServerFilterMode.AllowOnlyRegion;
+                SelectedAllowOnlyRegion = "Asia";
+                break;
+        }
+
+        if (updateSelection)
+        {
+            SelectedFilterMode = ActiveFilterMode;
+        }
+
+        OnPropertyChanged(nameof(IsAllowAllActive));
+        OnPropertyChanged(nameof(IsBlockRegionActive));
+        OnPropertyChanged(nameof(IsAllowOnlyRegionActive));
+        OnPropertyChanged(nameof(IsAllowAllSelected));
+        OnPropertyChanged(nameof(IsBlockRegionSelected));
+        OnPropertyChanged(nameof(IsAllowOnlyRegionSelected));
+    }
+
+    private void SyncModeFromSelectedProfile(BlockingProfile profile)
+    {
+        switch (profile)
+        {
+            case BlockingProfile.AllowAll:
+                SelectedFilterMode = ServerFilterMode.AllowAll;
+                break;
+            case BlockingProfile.MiddleEast:
+                SelectedFilterMode = ServerFilterMode.BlockRegion;
+                SelectedBlockRegion = "Middle East";
+                break;
+            case BlockingProfile.Asia:
+                SelectedFilterMode = ServerFilterMode.BlockRegion;
+                SelectedBlockRegion = "Asia";
+                break;
+            case BlockingProfile.Europe:
+                SelectedFilterMode = ServerFilterMode.BlockRegion;
+                SelectedBlockRegion = "Europe";
+                break;
+            case BlockingProfile.OutsideEurope:
+                SelectedFilterMode = ServerFilterMode.AllowOnlyRegion;
+                SelectedAllowOnlyRegion = "Europe";
+                break;
+            case BlockingProfile.OutsideMiddleEast:
+                SelectedFilterMode = ServerFilterMode.AllowOnlyRegion;
+                SelectedAllowOnlyRegion = "Middle East";
+                break;
+            case BlockingProfile.OutsideAsia:
+                SelectedFilterMode = ServerFilterMode.AllowOnlyRegion;
+                SelectedAllowOnlyRegion = "Asia";
+                break;
+        }
+
+        OnPropertyChanged(nameof(IsAllowAllSelected));
+        OnPropertyChanged(nameof(IsBlockRegionSelected));
+        OnPropertyChanged(nameof(IsAllowOnlyRegionSelected));
     }
 
     [RelayCommand(CanExecute = nameof(CanApplySettings))]
@@ -400,6 +612,7 @@ public partial class MainViewModel : ObservableObject
         {
             ActiveProfile = result.ActiveProfile;
             SelectedProfile = result.ActiveProfile;
+            SyncModeFromProfile(result.ActiveProfile, updateSelection: true);
             UpdateCardsActiveState();
             UpdateCardsSelectedState();
 
@@ -490,6 +703,7 @@ public partial class MainViewModel : ObservableObject
         var detectedProfile = await _firewallService.GetActiveProfileAsync(GameExecutablePath, cancellationToken);
         ActiveProfile = detectedProfile;
         SelectedProfile = detectedProfile;
+        SyncModeFromProfile(detectedProfile, updateSelection: true);
         UpdateCardsActiveState();
         UpdateCardsSelectedState();
         ApplySettingsCommand.NotifyCanExecuteChanged();
@@ -653,6 +867,8 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.Asia => $"{SelectedGame.DisplayName}: Asia servers are now blocked.",
         BlockingProfile.Europe => $"{SelectedGame.DisplayName}: Europe servers are now blocked.",
         BlockingProfile.OutsideEurope => $"{SelectedGame.DisplayName}: Europe only (all other regions blocked).",
+        BlockingProfile.OutsideMiddleEast => $"{SelectedGame.DisplayName}: Middle East only (all other regions blocked).",
+        BlockingProfile.OutsideAsia => $"{SelectedGame.DisplayName}: Asia only (all other regions blocked).",
         _ => "Settings applied successfully."
     };
 }

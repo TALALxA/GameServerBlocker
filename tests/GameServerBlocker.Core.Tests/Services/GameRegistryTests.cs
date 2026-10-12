@@ -95,12 +95,14 @@ public class GameRegistryTests
 
         foreach (var game in registry.Games)
         {
-            Assert.Equal(5, game.SupportedProfiles.Count);
+            Assert.Equal(7, game.SupportedProfiles.Count);
             Assert.Equal(BlockingProfile.AllowAll, game.SupportedProfiles[0].Profile);
             Assert.Equal(BlockingProfile.MiddleEast, game.SupportedProfiles[1].Profile);
             Assert.Equal(BlockingProfile.Asia, game.SupportedProfiles[2].Profile);
             Assert.Equal(BlockingProfile.Europe, game.SupportedProfiles[3].Profile);
             Assert.Equal(BlockingProfile.OutsideEurope, game.SupportedProfiles[4].Profile);
+            Assert.Equal(BlockingProfile.OutsideMiddleEast, game.SupportedProfiles[5].Profile);
+            Assert.Equal(BlockingProfile.OutsideAsia, game.SupportedProfiles[6].Profile);
 
             Assert.Equal("Block Europe", game.SupportedProfiles[3].Title);
             Assert.Equal("Prevents matchmaking on Europe servers", game.SupportedProfiles[3].Subtitle);

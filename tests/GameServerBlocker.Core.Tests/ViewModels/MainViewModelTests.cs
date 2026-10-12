@@ -513,7 +513,7 @@ public class MainViewModelTests
     {
         var (vm, _, _, _, _, _) = CreateSut();
 
-        Assert.Equal(5, vm.ProfileCards.Count);
+        Assert.Equal(7, vm.ProfileCards.Count);
 
         var allowAll = vm.ProfileCards.First(c => c.Profile == BlockingProfile.AllowAll);
         Assert.Equal("Allow All Servers", allowAll.Title);
@@ -555,7 +555,7 @@ public class MainViewModelTests
         Assert.False(vm.IsOverwatchSelected);
         Assert.True(vm.IsDeadlockSelected);
         Assert.Equal("Deadlock", vm.GameDisplayName);
-        Assert.Equal(5, vm.ProfileCards.Count);
+        Assert.Equal(7, vm.ProfileCards.Count);
 
         foreach (var card in vm.ProfileCards)
         {
@@ -589,5 +589,104 @@ public class MainViewModelTests
         vm.ActiveProfile = BlockingProfile.OutsideEurope;
         Assert.True(vm.IsFirewallActive);
         Assert.Equal("Europe Only", vm.FirewallStatusText);
+
+        vm.ActiveProfile = BlockingProfile.OutsideMiddleEast;
+        Assert.True(vm.IsFirewallActive);
+        Assert.Equal("Middle East Only", vm.FirewallStatusText);
+
+        vm.ActiveProfile = BlockingProfile.OutsideAsia;
+        Assert.True(vm.IsFirewallActive);
+        Assert.Equal("Asia Only", vm.FirewallStatusText);
+    }
+
+    [Fact]
+    public void SelectFilterMode_AndDropdownChanges_UpdatesSelectedProfileCorrectly()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+
+        // Mode 1: AllowAll
+        vm.SelectFilterMode("AllowAll");
+        Assert.Equal(ServerFilterMode.AllowAll, vm.SelectedFilterMode);
+        Assert.Equal(BlockingProfile.AllowAll, vm.SelectedProfile);
+        Assert.True(vm.IsAllowAllSelected);
+        Assert.False(vm.IsBlockRegionSelected);
+        Assert.False(vm.IsAllowOnlyRegionSelected);
+
+        // Mode 2: BlockRegion with Middle East
+        vm.SelectFilterMode("BlockRegion");
+        vm.SelectedBlockRegion = "Middle East";
+        Assert.Equal(ServerFilterMode.BlockRegion, vm.SelectedFilterMode);
+        Assert.Equal(BlockingProfile.MiddleEast, vm.SelectedProfile);
+        Assert.False(vm.IsAllowAllSelected);
+        Assert.True(vm.IsBlockRegionSelected);
+        Assert.False(vm.IsAllowOnlyRegionSelected);
+
+        // Mode 2: BlockRegion with Asia
+        vm.SelectedBlockRegion = "Asia";
+        Assert.Equal(BlockingProfile.Asia, vm.SelectedProfile);
+
+        // Mode 2: BlockRegion with Europe
+        vm.SelectedBlockRegion = "Europe";
+        Assert.Equal(BlockingProfile.Europe, vm.SelectedProfile);
+
+        // Mode 3: AllowOnlyRegion with Europe
+        vm.SelectFilterMode("AllowOnlyRegion");
+        vm.SelectedAllowOnlyRegion = "Europe";
+        Assert.Equal(ServerFilterMode.AllowOnlyRegion, vm.SelectedFilterMode);
+        Assert.Equal(BlockingProfile.OutsideEurope, vm.SelectedProfile);
+        Assert.False(vm.IsAllowAllSelected);
+        Assert.False(vm.IsBlockRegionSelected);
+        Assert.True(vm.IsAllowOnlyRegionSelected);
+
+        // Mode 3: AllowOnlyRegion with Middle East
+        vm.SelectedAllowOnlyRegion = "Middle East";
+        Assert.Equal(BlockingProfile.OutsideMiddleEast, vm.SelectedProfile);
+
+        // Mode 3: AllowOnlyRegion with Asia
+        vm.SelectedAllowOnlyRegion = "Asia";
+        Assert.Equal(BlockingProfile.OutsideAsia, vm.SelectedProfile);
+    }
+
+    [Fact]
+    public void ActiveProfile_UpdatesActiveFilterModeAndDropdownRegions()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+
+        vm.ActiveProfile = BlockingProfile.AllowAll;
+        Assert.Equal(ServerFilterMode.AllowAll, vm.ActiveFilterMode);
+        Assert.True(vm.IsAllowAllActive);
+        Assert.False(vm.IsBlockRegionActive);
+        Assert.False(vm.IsAllowOnlyRegionActive);
+
+        vm.ActiveProfile = BlockingProfile.MiddleEast;
+        Assert.Equal(ServerFilterMode.BlockRegion, vm.ActiveFilterMode);
+        Assert.Equal("Middle East", vm.SelectedBlockRegion);
+        Assert.True(vm.IsBlockRegionActive);
+
+        vm.ActiveProfile = BlockingProfile.Asia;
+        Assert.Equal(ServerFilterMode.BlockRegion, vm.ActiveFilterMode);
+        Assert.Equal("Asia", vm.SelectedBlockRegion);
+        Assert.True(vm.IsBlockRegionActive);
+
+        vm.ActiveProfile = BlockingProfile.Europe;
+        Assert.Equal(ServerFilterMode.BlockRegion, vm.ActiveFilterMode);
+        Assert.Equal("Europe", vm.SelectedBlockRegion);
+        Assert.True(vm.IsBlockRegionActive);
+
+        vm.ActiveProfile = BlockingProfile.OutsideEurope;
+        Assert.Equal(ServerFilterMode.AllowOnlyRegion, vm.ActiveFilterMode);
+        Assert.Equal("Europe", vm.SelectedAllowOnlyRegion);
+        Assert.True(vm.IsAllowOnlyRegionActive);
+
+        vm.ActiveProfile = BlockingProfile.OutsideMiddleEast;
+        Assert.Equal(ServerFilterMode.AllowOnlyRegion, vm.ActiveFilterMode);
+        Assert.Equal("Middle East", vm.SelectedAllowOnlyRegion);
+        Assert.True(vm.IsAllowOnlyRegionActive);
+
+        vm.ActiveProfile = BlockingProfile.OutsideAsia;
+        Assert.Equal(ServerFilterMode.AllowOnlyRegion, vm.ActiveFilterMode);
+        Assert.Equal("Asia", vm.SelectedAllowOnlyRegion);
+        Assert.True(vm.IsAllowOnlyRegionActive);
     }
 }
+

@@ -51,6 +51,8 @@ public partial class ProfileCardViewModel : ObservableObject
         new(BlockingProfile.MiddleEast, "Block Middle East", "Prevents matchmaking on Middle East servers"),
         new(BlockingProfile.Asia, "Block Asia", "Prevents matchmaking on Asia servers"),
         new(BlockingProfile.Europe, "Block Europe", "Prevents matchmaking on Europe servers"),
-        new(BlockingProfile.OutsideEurope, "Europe Only", "Blocks other regions to force EU matches")
+        new(BlockingProfile.OutsideEurope, "Europe Only", "Blocks other regions to force EU matches"),
+        new(BlockingProfile.OutsideMiddleEast, "Middle East Only", "Blocks other regions to force ME matches"),
+        new(BlockingProfile.OutsideAsia, "Asia Only", "Blocks other regions to force Asia matches")
     };
 }
