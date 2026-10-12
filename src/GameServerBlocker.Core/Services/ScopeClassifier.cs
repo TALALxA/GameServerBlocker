@@ -45,6 +45,7 @@ public static partial class ScopeClassifier
             BlockingProfile.OutsideMiddleEast => !normalizedScope.StartsWith("me-", StringComparison.Ordinal),
             BlockingProfile.OutsideAsia => !(normalizedScope.StartsWith("asia-", StringComparison.Ordinal)
                                             && !normalizedScope.StartsWith("australia-", StringComparison.Ordinal)),
+            BlockingProfile.AllRegions => true,
             _ => false
         };
     }

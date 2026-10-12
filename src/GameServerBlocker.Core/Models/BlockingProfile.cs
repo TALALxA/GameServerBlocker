@@ -38,5 +38,10 @@ public enum BlockingProfile
     /// <summary>
     /// Blocks regional server ranges outside Asia, forcing matchmaking to Asia servers.
     /// </summary>
-    OutsideAsia = 6
+    OutsideAsia = 6,
+
+    /// <summary>
+    /// Blocks all regional server ranges across supported regions.
+    /// </summary>
+    AllRegions = 7
 }

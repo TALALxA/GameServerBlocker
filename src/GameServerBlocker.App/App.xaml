@@ -125,6 +125,31 @@
             </Style.Triggers>
         </Style>
 
+        <!-- Region Row Border Style -->
+        <Style x:Key="RegionRowBorderStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="#1F2538" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource CardHoverBackgroundBrush}" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsBlocked}" Value="True">
+                    <Setter Property="Background" Value="#182033" />
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsBlocked}" Value="True" />
+                        <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="#1E2840" />
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- Dark Themed ComboBox Styles -->
         <Style x:Key="DarkComboBoxItemStyle" TargetType="ComboBoxItem">
             <Setter Property="SnapsToDevicePixels" Value="True" />

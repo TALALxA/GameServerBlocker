@@ -467,283 +467,191 @@
                     </Border>
                 </StackPanel>
 
-                <!-- SECTION TITLE -->
-                <TextBlock Grid.Row="2"
-                           Text="Choose a server filter mode:"
-                           Foreground="{StaticResource SecondaryTextBrush}"
-                           FontSize="13"
-                           FontWeight="SemiBold"
-                           Margin="0,0,0,10" />
+                <!-- SECTION HEADER WITH ZERO JARGON -->
+                <Grid Grid.Row="2" Margin="0,0,0,10">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Server Regions"
+                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                   FontSize="14"
+                                   FontWeight="Bold" />
+                        <TextBlock Text="(Check regions you want to block)"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   FontSize="12"
+                                   Margin="8,2,0,0" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="Allow All"
+                                Command="{Binding AllowAllRegionsCommand}"
+                                Style="{StaticResource TitleBarActionButtonStyle}"
+                                Height="26"
+                                Padding="10,0"
+                                Margin="0,0,8,0" />
+                        <Button Content="Block All"
+                                Command="{Binding BlockAllRegionsCommand}"
+                                Style="{StaticResource TitleBarActionButtonStyle}"
+                                Height="26"
+                                Padding="10,0" />
+                    </StackPanel>
+                </Grid>
 
-                <!-- 3 UNIFIED FILTER MODE CARDS -->
-                <StackPanel Grid.Row="3">
-                    <!-- CARD 1: Allow All Servers -->
-                    <Border>
-                        <Border.Style>
-                            <Style TargetType="Border" BasedOn="{StaticResource ModeCardBorderStyle}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsAllowAllSelected}" Value="True">
-                                        <Setter Property="Tag" Value="Selected" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <Border.InputBindings>
-                            <MouseBinding Gesture="LeftClick" Command="{Binding SelectFilterModeCommand}" CommandParameter="AllowAll" />
-                        </Border.InputBindings>
-                        <Grid Background="Transparent">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="10" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                <!-- MODERN REGION LISTVIEW CONTAINER -->
+                <Border Grid.Row="3"
+                        Background="{StaticResource CardBackgroundBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="34" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                            <!-- Title & Subtitle -->
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <TextBlock Text="Allow All Servers"
-                                           FontSize="15"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource PrimaryTextBrush}" />
-                                <TextBlock Text="Standard matchmaking (no regions blocked)"
-                                           FontSize="12"
-                                           Foreground="{StaticResource SecondaryTextBrush}"
-                                           Margin="0,3,0,0" />
-                            </StackPanel>
+                        <!-- Table Header -->
+                        <Border Grid.Row="0"
+                                Background="#181D2C"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="0,0,0,1"
+                                Padding="16,0">
+                            <Grid VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="34" />
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="80" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="1" Text="REGION" FontSize="10" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" />
+                                <TextBlock Grid.Column="2" Text="LOCATIONS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" />
+                                <TextBlock Grid.Column="3" Text="STATUS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Right" />
+                            </Grid>
+                        </Border>
 
-                            <!-- Active Badge -->
-                            <Border Grid.Column="1"
-                                    Background="{StaticResource ActiveBadgeBgBrush}"
-                                    BorderBrush="{StaticResource ActiveBadgeBorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="4"
-                                    Padding="8,3"
-                                    VerticalAlignment="Center"
-                                    Visibility="{Binding IsAllowAllActive, Converter={StaticResource BoolToVisConverter}}">
-                                <TextBlock Text="ACTIVE"
-                                           Foreground="{StaticResource ActiveBadgeTextBrush}"
-                                           FontSize="10"
-                                           FontWeight="Bold" />
-                            </Border>
+                        <!-- Table Items -->
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding ServerRegions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource RegionRowBorderStyle}">
+                                            <Border.InputBindings>
+                                                <MouseBinding Gesture="LeftClick"
+                                                              Command="{Binding DataContext.ToggleRegionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                              CommandParameter="{Binding}" />
+                                            </Border.InputBindings>
+                                            <Grid VerticalAlignment="Center">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="34" />
+                                                    <ColumnDefinition Width="130" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="80" />
+                                                </Grid.ColumnDefinitions>
 
-                            <!-- Radio Selection Indicator -->
-                            <Border Grid.Column="3"
-                                    Width="18" Height="18"
-                                    CornerRadius="9"
-                                    VerticalAlignment="Center">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="BorderBrush" Value="#3B4257" />
-                                        <Setter Property="BorderThickness" Value="2" />
-                                        <Setter Property="Background" Value="Transparent" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsAllowAllSelected}" Value="True">
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentPrimaryBrush}" />
-                                                <Setter Property="Background" Value="{DynamicResource AccentPrimaryBrush}" />
-                                                <Setter Property="BorderThickness" Value="0" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <Ellipse Width="6" Height="6" Fill="#FFFFFF"
-                                         Visibility="{Binding IsAllowAllSelected, Converter={StaticResource BoolToVisConverter}}" />
-                            </Border>
-                        </Grid>
-                    </Border>
+                                                <!-- Checkbox -->
+                                                <Grid Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                    <!-- Unchecked Box -->
+                                                    <Border Width="18" Height="18"
+                                                            CornerRadius="4"
+                                                            BorderBrush="#3B4257"
+                                                            BorderThickness="1.5"
+                                                            Background="#10131D"
+                                                            Visibility="{Binding IsBlocked, Converter={StaticResource InverseBoolToVisConverter}}" />
+                                                    <!-- Checked Box -->
+                                                    <Border Width="18" Height="18"
+                                                            CornerRadius="4"
+                                                            Background="{DynamicResource AccentPrimaryBrush}"
+                                                            Visibility="{Binding IsBlocked, Converter={StaticResource BoolToVisConverter}}">
+                                                        <Path Width="10" Height="8"
+                                                              Stretch="Uniform"
+                                                              Stroke="#FFFFFF"
+                                                              StrokeThickness="2"
+                                                              Data="M 1,4.2 L 3.8,7 L 9.2,1.2" />
+                                                    </Border>
+                                                </Grid>
 
-                    <!-- CARD 2: Block a Server -->
-                    <Border>
-                        <Border.Style>
-                            <Style TargetType="Border" BasedOn="{StaticResource ModeCardBorderStyle}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsBlockRegionSelected}" Value="True">
-                                        <Setter Property="Tag" Value="Selected" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <Border.InputBindings>
-                            <MouseBinding Gesture="LeftClick" Command="{Binding SelectFilterModeCommand}" CommandParameter="BlockRegion" />
-                        </Border.InputBindings>
-                        <Grid Background="Transparent">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="10" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="14" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                                                <!-- Region Name -->
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding Name}"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                                           VerticalAlignment="Center" />
 
-                            <!-- Title & Subtitle -->
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <TextBlock Text="Block a Server"
-                                           FontSize="15"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource PrimaryTextBrush}" />
-                                <TextBlock Text="Prevents matchmaking on the selected server"
-                                           FontSize="12"
-                                           Foreground="{StaticResource SecondaryTextBrush}"
-                                           Margin="0,3,0,0" />
-                            </StackPanel>
+                                                <!-- Locations (Single-Word Header) -->
+                                                <TextBlock Grid.Column="2"
+                                                           Text="{Binding Locations}"
+                                                           FontSize="12"
+                                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                                           VerticalAlignment="Center" />
 
-                            <!-- Active Badge -->
-                            <Border Grid.Column="1"
-                                    Background="{StaticResource ActiveBadgeBgBrush}"
-                                    BorderBrush="{StaticResource ActiveBadgeBorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="4"
-                                    Padding="8,3"
-                                    VerticalAlignment="Center"
-                                    Visibility="{Binding IsBlockRegionActive, Converter={StaticResource BoolToVisConverter}}">
-                                <TextBlock Text="ACTIVE"
-                                           Foreground="{StaticResource ActiveBadgeTextBrush}"
-                                           FontSize="10"
-                                           FontWeight="Bold" />
-                            </Border>
+                                                <!-- Status Badge -->
+                                                <Grid Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <!-- Allowed Badge -->
+                                                    <Border Background="#10251B"
+                                                            BorderBrush="#10B981"
+                                                            BorderThickness="1"
+                                                            CornerRadius="4"
+                                                            Padding="7,2"
+                                                            Visibility="{Binding IsBlocked, Converter={StaticResource InverseBoolToVisConverter}}">
+                                                        <TextBlock Text="Allowed" Foreground="#34D399" FontSize="10" FontWeight="Bold" />
+                                                    </Border>
+                                                    <!-- Blocked Badge -->
+                                                    <Border Background="#2E1818"
+                                                            BorderBrush="#EF4444"
+                                                            BorderThickness="1"
+                                                            CornerRadius="4"
+                                                            Padding="7,2"
+                                                            Visibility="{Binding IsBlocked, Converter={StaticResource BoolToVisConverter}}">
+                                                        <TextBlock Text="BLOCKED" Foreground="#F87171" FontSize="10" FontWeight="Bold" />
+                                                    </Border>
+                                                </Grid>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
 
-                            <!-- Region Selector Dropdown -->
-                            <ComboBox Grid.Column="3"
-                                      Style="{StaticResource DarkComboBoxStyle}"
-                                      ItemsSource="{Binding AvailableBlockRegions}"
-                                      SelectedItem="{Binding SelectedBlockRegion, Mode=TwoWay}"
-                                      VerticalAlignment="Center" />
+                <!-- ACTION ROW WITH ZERO JARGON -->
+                <Grid Grid.Row="4" Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                            <!-- Radio Selection Indicator -->
-                            <Border Grid.Column="5"
-                                    Width="18" Height="18"
-                                    CornerRadius="9"
-                                    VerticalAlignment="Center">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="BorderBrush" Value="#3B4257" />
-                                        <Setter Property="BorderThickness" Value="2" />
-                                        <Setter Property="Background" Value="Transparent" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsBlockRegionSelected}" Value="True">
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentPrimaryBrush}" />
-                                                <Setter Property="Background" Value="{DynamicResource AccentPrimaryBrush}" />
-                                                <Setter Property="BorderThickness" Value="0" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <Ellipse Width="6" Height="6" Fill="#FFFFFF"
-                                         Visibility="{Binding IsBlockRegionSelected, Converter={StaticResource BoolToVisConverter}}" />
-                            </Border>
-                        </Grid>
-                    </Border>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding BlockedRegionsSummaryText}"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   FontSize="12" />
+                        <TextBlock Text="{Binding MatchmakingSummaryText}"
+                                   Foreground="{StaticResource SuccessTextBrush}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Margin="0,2,0,0" />
 
-                    <!-- CARD 3: Allow Only a Server -->
-                    <Border>
-                        <Border.Style>
-                            <Style TargetType="Border" BasedOn="{StaticResource ModeCardBorderStyle}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsAllowOnlyRegionSelected}" Value="True">
-                                        <Setter Property="Tag" Value="Selected" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <Border.InputBindings>
-                            <MouseBinding Gesture="LeftClick" Command="{Binding SelectFilterModeCommand}" CommandParameter="AllowOnlyRegion" />
-                        </Border.InputBindings>
-                        <Grid Background="Transparent">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="10" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="14" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <!-- Progress Bar & Text when Busy -->
+                        <ProgressBar Style="{StaticResource ModernProgressBarStyle}"
+                                     IsIndeterminate="True"
+                                     Width="240"
+                                     HorizontalAlignment="Left"
+                                     Margin="0,6,0,0"
+                                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}" />
+                        <TextBlock Text="{Binding ProgressMessage}"
+                                   Foreground="{DynamicResource AccentPrimaryBrush}"
+                                   FontWeight="SemiBold"
+                                   FontSize="11"
+                                   Margin="0,4,0,0"
+                                   Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}" />
+                    </StackPanel>
 
-                            <!-- Title & Subtitle -->
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <TextBlock Text="Allow Only a Server"
-                                           FontSize="15"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource PrimaryTextBrush}" />
-                                <TextBlock Text="Blocks all other regions to force matches on the selected server"
-                                           FontSize="12"
-                                           Foreground="{StaticResource SecondaryTextBrush}"
-                                           Margin="0,3,0,0" />
-                            </StackPanel>
-
-                            <!-- Active Badge -->
-                            <Border Grid.Column="1"
-                                    Background="{StaticResource ActiveBadgeBgBrush}"
-                                    BorderBrush="{StaticResource ActiveBadgeBorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="4"
-                                    Padding="8,3"
-                                    VerticalAlignment="Center"
-                                    Visibility="{Binding IsAllowOnlyRegionActive, Converter={StaticResource BoolToVisConverter}}">
-                                <TextBlock Text="ACTIVE"
-                                           Foreground="{StaticResource ActiveBadgeTextBrush}"
-                                           FontSize="10"
-                                           FontWeight="Bold" />
-                            </Border>
-
-                            <!-- Region Selector Dropdown -->
-                            <ComboBox Grid.Column="3"
-                                      Style="{StaticResource DarkComboBoxStyle}"
-                                      ItemsSource="{Binding AvailableAllowOnlyRegions}"
-                                      SelectedItem="{Binding SelectedAllowOnlyRegion, Mode=TwoWay}"
-                                      VerticalAlignment="Center" />
-
-                            <!-- Radio Selection Indicator -->
-                            <Border Grid.Column="5"
-                                    Width="18" Height="18"
-                                    CornerRadius="9"
-                                    VerticalAlignment="Center">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="BorderBrush" Value="#3B4257" />
-                                        <Setter Property="BorderThickness" Value="2" />
-                                        <Setter Property="Background" Value="Transparent" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsAllowOnlyRegionSelected}" Value="True">
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentPrimaryBrush}" />
-                                                <Setter Property="Background" Value="{DynamicResource AccentPrimaryBrush}" />
-                                                <Setter Property="BorderThickness" Value="0" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <Ellipse Width="6" Height="6" Fill="#FFFFFF"
-                                         Visibility="{Binding IsAllowOnlyRegionSelected, Converter={StaticResource BoolToVisConverter}}" />
-                            </Border>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-
-                <!-- ACTION AREA -->
-                <StackPanel Grid.Row="4"
-                            HorizontalAlignment="Center"
-                            Width="280"
-                            Margin="0,16,0,0">
-                    <!-- Apply Settings Primary Action -->
-                    <Button Content="Apply Settings"
+                    <Button Grid.Column="1"
+                            Content="Apply Settings"
                             Command="{Binding ApplySettingsCommand}"
                             Style="{StaticResource PrimaryActionButtonStyle}"
-                            Height="46" />
-
-                    <!-- Progress Bar -->
-                    <ProgressBar Style="{StaticResource ModernProgressBarStyle}"
-                                 IsIndeterminate="True"
-                                 Margin="0,12,0,0"
-                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}" />
-
-                    <!-- Progress State Text -->
-                    <TextBlock Text="{Binding ProgressMessage}"
-                               Foreground="{DynamicResource AccentPrimaryBrush}"
-                               FontWeight="SemiBold"
-                               FontSize="12"
-                               HorizontalAlignment="Center"
-                               Margin="0,6,0,0"
-                               Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}" />
-                </StackPanel>
+                            Height="42"
+                            Padding="24,0"
+                            VerticalAlignment="Center" />
+                </Grid>
                 </Grid>
             </Grid>
 

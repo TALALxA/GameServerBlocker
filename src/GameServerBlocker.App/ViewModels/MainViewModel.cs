@@ -64,6 +64,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             SyncModeFromProfile(value, updateSelection: false);
+            SyncRegionsFromProfile(value, updateSelection: false);
         }
         finally
         {
@@ -78,6 +79,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             SyncModeFromSelectedProfile(value);
+            SyncRegionsFromProfile(value, updateSelection: true);
         }
         finally
         {
@@ -148,6 +150,7 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.OutsideEurope => "Europe Only",
         BlockingProfile.OutsideMiddleEast => "Middle East Only",
         BlockingProfile.OutsideAsia => "Asia Only",
+        BlockingProfile.AllRegions => "All Blocked",
         _ => "All Allowed"
     };
 
@@ -163,8 +166,17 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.OutsideEurope => $"{GameDisplayName}: All servers outside Europe blocked by Windows Firewall",
         BlockingProfile.OutsideMiddleEast => $"{GameDisplayName}: All servers outside Middle East blocked by Windows Firewall",
         BlockingProfile.OutsideAsia => $"{GameDisplayName}: All servers outside Asia blocked by Windows Firewall",
+        BlockingProfile.AllRegions => $"{GameDisplayName}: All server regions blocked by Windows Firewall",
         _ => $"{GameDisplayName}: Firewall status normal"
     };
+
+    public ObservableCollection<ServerRegionItemViewModel> ServerRegions { get; } = new();
+
+    [ObservableProperty]
+    private string _blockedRegionsSummaryText = "Blocked: None";
+
+    [ObservableProperty]
+    private string _matchmakingSummaryText = "Matchmaking on: All servers";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
@@ -236,6 +248,7 @@ public partial class MainViewModel : ObservableObject
             ProfileCards.Add(ProfileCardViewModel.FromDefinition(def));
         }
 
+        PopulateServerRegions(_selectedGameId);
         SyncModeFromProfile(_activeProfile, updateSelection: true);
     }
 
@@ -272,6 +285,8 @@ public partial class MainViewModel : ObservableObject
             {
                 ProfileCards.Add(ProfileCardViewModel.FromDefinition(def));
             }
+
+            PopulateServerRegions(targetGame.Id);
 
             // 3. Locate game executable
             await RefreshGameLocationAsync(cancellationToken);
@@ -332,6 +347,8 @@ public partial class MainViewModel : ObservableObject
         {
             ProfileCards.Add(ProfileCardViewModel.FromDefinition(def));
         }
+
+        PopulateServerRegions(targetGame.Id);
 
         await _settingsService.UpdateAsync(s => s with { SelectedGameId = targetGame.Id });
 
@@ -511,6 +528,9 @@ public partial class MainViewModel : ObservableObject
             case BlockingProfile.OutsideAsia:
                 SelectedFilterMode = ServerFilterMode.AllowOnlyRegion;
                 SelectedAllowOnlyRegion = "Asia";
+                break;
+            case BlockingProfile.AllRegions:
+                SelectedFilterMode = ServerFilterMode.BlockRegion;
                 break;
         }
 
@@ -869,6 +889,163 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.OutsideEurope => $"{SelectedGame.DisplayName}: Europe only (all other regions blocked).",
         BlockingProfile.OutsideMiddleEast => $"{SelectedGame.DisplayName}: Middle East only (all other regions blocked).",
         BlockingProfile.OutsideAsia => $"{SelectedGame.DisplayName}: Asia only (all other regions blocked).",
+        BlockingProfile.AllRegions => $"{SelectedGame.DisplayName}: All server regions are now blocked.",
         _ => "Settings applied successfully."
     };
+
+    public void PopulateServerRegions(string gameId)
+    {
+        _isSyncingProfile = true;
+        try
+        {
+            ServerRegions.Clear();
+            if (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase))
+            {
+                ServerRegions.Add(new ServerRegionItemViewModel("MiddleEast", "Middle East", "Dubai", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("Asia", "Asia", "Tokyo, Seoul, Singapore, Hong Kong", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("Europe", "Europe", "Frankfurt, Amsterdam, London, Paris", onChanged: OnRegionItemChanged));
+            }
+            else
+            {
+                ServerRegions.Add(new ServerRegionItemViewModel("MiddleEast", "Middle East", "Dubai", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("Asia", "Asia", "Tokyo, Seoul, Singapore, Taiwan", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("Europe", "Europe", "Frankfurt, Amsterdam, London, Paris", onChanged: OnRegionItemChanged));
+            }
+        }
+        finally
+        {
+            _isSyncingProfile = false;
+        }
+
+        SyncRegionsFromProfile(ActiveProfile, updateSelection: true);
+    }
+
+    public void SyncRegionsFromProfile(BlockingProfile profile, bool updateSelection = true)
+    {
+        bool meActive = profile is BlockingProfile.MiddleEast or BlockingProfile.OutsideEurope or BlockingProfile.OutsideAsia or BlockingProfile.AllRegions;
+        bool asiaActive = profile is BlockingProfile.Asia or BlockingProfile.OutsideEurope or BlockingProfile.OutsideMiddleEast or BlockingProfile.AllRegions;
+        bool euActive = profile is BlockingProfile.Europe or BlockingProfile.OutsideMiddleEast or BlockingProfile.OutsideAsia or BlockingProfile.AllRegions;
+
+        foreach (var region in ServerRegions)
+        {
+            bool isBlocked = region.Id switch
+            {
+                "MiddleEast" => meActive,
+                "Asia" => asiaActive,
+                "Europe" => euActive,
+                _ => false
+            };
+
+            region.IsActive = isBlocked;
+            if (updateSelection)
+            {
+                region.IsBlocked = isBlocked;
+            }
+        }
+
+        UpdateSummaryTexts();
+    }
+
+    private void OnRegionItemChanged()
+    {
+        if (_isSyncingProfile) return;
+        _isSyncingProfile = true;
+        try
+        {
+            RecomputeProfileFromRegions();
+        }
+        finally
+        {
+            _isSyncingProfile = false;
+        }
+    }
+
+    private void RecomputeProfileFromRegions()
+    {
+        bool meBlocked = ServerRegions.FirstOrDefault(r => r.Id == "MiddleEast")?.IsBlocked ?? false;
+        bool asiaBlocked = ServerRegions.FirstOrDefault(r => r.Id == "Asia")?.IsBlocked ?? false;
+        bool euBlocked = ServerRegions.FirstOrDefault(r => r.Id == "Europe")?.IsBlocked ?? false;
+
+        SelectedProfile = (meBlocked, asiaBlocked, euBlocked) switch
+        {
+            (false, false, false) => BlockingProfile.AllowAll,
+            (true, false, false) => BlockingProfile.MiddleEast,
+            (false, true, false) => BlockingProfile.Asia,
+            (false, false, true) => BlockingProfile.Europe,
+            (true, true, false) => BlockingProfile.OutsideEurope,
+            (false, true, true) => BlockingProfile.OutsideMiddleEast,
+            (true, false, true) => BlockingProfile.OutsideAsia,
+            (true, true, true) => BlockingProfile.AllRegions
+        };
+
+        SyncModeFromSelectedProfile(SelectedProfile);
+        UpdateSummaryTexts();
+        UpdateCardsSelectedState();
+        ApplySettingsCommand.NotifyCanExecuteChanged();
+    }
+
+    private void UpdateSummaryTexts()
+    {
+        var blocked = ServerRegions.Where(r => r.IsBlocked).Select(r => r.Name).ToList();
+        var allowed = ServerRegions.Where(r => !r.IsBlocked).Select(r => r.Name).ToList();
+
+        BlockedRegionsSummaryText = blocked.Count switch
+        {
+            0 => "Blocked: None",
+            3 => "Blocked: All regions",
+            _ => $"Blocked: {string.Join(", ", blocked)}"
+        };
+
+        MatchmakingSummaryText = allowed.Count switch
+        {
+            3 => "Matchmaking on: All servers",
+            0 => "Matchmaking on: No servers (all blocked)",
+            _ => $"Matchmaking on: {string.Join(", ", allowed)}"
+        };
+    }
+
+    [RelayCommand]
+    public void ToggleRegion(ServerRegionItemViewModel? region)
+    {
+        if (region == null || IsBusy) return;
+        region.IsBlocked = !region.IsBlocked;
+    }
+
+    [RelayCommand]
+    public void AllowAllRegions()
+    {
+        if (IsBusy) return;
+        _isSyncingProfile = true;
+        try
+        {
+            foreach (var region in ServerRegions)
+            {
+                region.IsBlocked = false;
+            }
+        }
+        finally
+        {
+            _isSyncingProfile = false;
+        }
+        RecomputeProfileFromRegions();
+    }
+
+    [RelayCommand]
+    public void BlockAllRegions()
+    {
+        if (IsBusy) return;
+        _isSyncingProfile = true;
+        try
+        {
+            foreach (var region in ServerRegions)
+            {
+                region.IsBlocked = true;
+            }
+        }
+        finally
+        {
+            _isSyncingProfile = false;
+        }
+        RecomputeProfileFromRegions();
+    }
 }

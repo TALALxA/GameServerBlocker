@@ -165,6 +165,11 @@ public sealed class DeadlockSdrDataService : IServerDataSource
                 .DistinctBy(p => p.Network)
                 .ToList(),
 
+            BlockingProfile.AllRegions => feed.Prefixes
+                .Where(p => MiddleEastPops.Contains(p.Scope) || AsianPops.Contains(p.Scope) || EuropeanPops.Contains(p.Scope))
+                .DistinctBy(p => p.Network)
+                .ToList(),
+
             _ => Array.Empty<CloudPrefix>()
         };
     }
