@@ -401,31 +401,6 @@
 
                 <!-- NOTIFICATION / FEEDBACK BANNERS -->
                 <StackPanel Grid.Row="1" Margin="0,0,0,12">
-                    <!-- Game Running Warning Banner -->
-                    <Border Background="{StaticResource WarningBgBrush}"
-                            BorderBrush="{StaticResource WarningBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="12,8"
-                            Margin="0,0,0,8"
-                            Visibility="{Binding ShowGameRunningWarning, Converter={StaticResource BoolToVisConverter}}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="[!] " FontSize="12" FontWeight="Bold" Foreground="{StaticResource WarningTextBrush}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding GameRunningWarningMessage}"
-                                       Foreground="{StaticResource WarningTextBrush}"
-                                       FontWeight="Medium"
-                                       FontSize="12"
-                                       TextWrapping="Wrap"
-                                       VerticalAlignment="Center"
-                                       Margin="4,0,0,0" />
-                        </Grid>
-                    </Border>
-
                     <!-- Staleness Notification Banner -->
                     <Border Background="{StaticResource WarningBgBrush}"
                             BorderBrush="{StaticResource WarningBorderBrush}"
@@ -642,47 +617,75 @@
                     </Grid>
                 </Border>
 
-                <!-- ACTION ROW WITH ZERO JARGON -->
-                <Grid Grid.Row="4" Margin="0,14,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <!-- BOTTOM ACTION AREA & WARNING -->
+                <StackPanel Grid.Row="4" Margin="0,14,0,0">
+                    <!-- Game Running Warning Banner (Bottom) -->
+                    <Border Background="{StaticResource WarningBgBrush}"
+                            BorderBrush="{StaticResource WarningBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,8"
+                            Margin="0,0,0,10"
+                            Visibility="{Binding ShowGameRunningWarning, Converter={StaticResource BoolToVisConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="[!] " FontSize="12" FontWeight="Bold" Foreground="{StaticResource WarningTextBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding GameRunningWarningMessage}"
+                                       Foreground="{StaticResource WarningTextBrush}"
+                                       FontWeight="Medium"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       Margin="4,0,0,0" />
+                        </Grid>
+                    </Border>
 
-                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding BlockedRegionsSummaryText}"
-                                   Foreground="{StaticResource SecondaryTextBrush}"
-                                   FontSize="12" />
-                        <TextBlock Text="{Binding MatchmakingSummaryText}"
-                                   Foreground="{StaticResource SuccessTextBrush}"
-                                   FontSize="11"
-                                   FontWeight="SemiBold"
-                                   Margin="0,2,0,0" />
+                    <!-- ACTION ROW WITH ZERO JARGON -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                        <!-- Progress Bar & Text when Busy -->
-                        <ProgressBar Style="{StaticResource ModernProgressBarStyle}"
-                                     IsIndeterminate="True"
-                                     Width="240"
-                                     HorizontalAlignment="Left"
-                                     Margin="0,6,0,0"
-                                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}" />
-                        <TextBlock Text="{Binding ProgressMessage}"
-                                   Foreground="{DynamicResource AccentPrimaryBrush}"
-                                   FontWeight="SemiBold"
-                                   FontSize="11"
-                                   Margin="0,4,0,0"
-                                   Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}" />
-                    </StackPanel>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding BlockedRegionsSummaryText}"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       FontSize="12" />
+                            <TextBlock Text="{Binding MatchmakingSummaryText}"
+                                       Foreground="{StaticResource SuccessTextBrush}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Margin="0,2,0,0" />
 
-                    <Button Grid.Column="1"
-                            Content="Apply Settings"
-                            Command="{Binding ApplySettingsCommand}"
-                            ToolTip="{Binding ApplyButtonTooltip}"
-                            Style="{StaticResource PrimaryActionButtonStyle}"
-                            Height="42"
-                            Padding="24,0"
-                            VerticalAlignment="Center" />
-                </Grid>
+                            <!-- Progress Bar & Text when Busy -->
+                            <ProgressBar Style="{StaticResource ModernProgressBarStyle}"
+                                         IsIndeterminate="True"
+                                         Width="240"
+                                         HorizontalAlignment="Left"
+                                         Margin="0,6,0,0"
+                                         Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}" />
+                            <TextBlock Text="{Binding ProgressMessage}"
+                                       Foreground="{DynamicResource AccentPrimaryBrush}"
+                                       FontWeight="SemiBold"
+                                       FontSize="11"
+                                       Margin="0,4,0,0"
+                                       Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisConverter}}" />
+                        </StackPanel>
+
+                        <Button Grid.Column="1"
+                                Content="Apply Settings"
+                                Command="{Binding ApplySettingsCommand}"
+                                ToolTip="{Binding ApplyButtonTooltip}"
+                                Style="{StaticResource PrimaryActionButtonStyle}"
+                                Height="42"
+                                Padding="24,0"
+                                VerticalAlignment="Center" />
+                    </Grid>
+                </StackPanel>
                 </Grid>
             </Grid>
 
