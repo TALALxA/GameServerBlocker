@@ -138,4 +138,46 @@ public class FirewallRuleChunkerTests
         Assert.Equal("GameServerBlocker - Deadlock - Block Asia - Outbound - genDl - 01", dlSpecs[0].Name);
         Assert.Equal("GameServerBlocker - Deadlock - Block Asia - Inbound - genDl - 01", dlSpecs[1].Name);
     }
+
+    [Fact]
+    public void CreateRuleSpecs_NewRegionsAndDynamicFlags_CreatesCorrectRuleNamesAndMetadata()
+    {
+        var prefixes = new List<CloudPrefix>
+        {
+            new(IPNetwork.Parse("34.95.128.0/17"), "southamerica-east1", "Google", false)
+        };
+
+        // South America
+        var saSpecs = FirewallRuleChunker.CreateRuleSpecs(
+            BlockingProfile.SouthAmerica,
+            "genSa",
+            DummyExe,
+            prefixes);
+
+        Assert.Equal(2, saSpecs.Count);
+        Assert.Equal("GameServerBlocker - Overwatch - Block South America - Outbound - genSa - 01", saSpecs[0].Name);
+        Assert.Equal(BlockingProfile.SouthAmerica, saSpecs[0].Metadata.Profile);
+
+        // Oceania
+        var oceSpecs = FirewallRuleChunker.CreateRuleSpecs(
+            BlockingProfile.Oceania,
+            "genOce",
+            DummyExe,
+            prefixes);
+
+        Assert.Equal(2, oceSpecs.Count);
+        Assert.Equal("GameServerBlocker - Overwatch - Block Oceania - Outbound - genOce - 01", oceSpecs[0].Name);
+        Assert.Equal(BlockingProfile.Oceania, oceSpecs[0].Metadata.Profile);
+
+        // Combined dynamic flags (NorthAmerica | SouthAmerica)
+        var combinedProfile = BlockingProfile.NorthAmerica | BlockingProfile.SouthAmerica;
+        var combinedSpecs = FirewallRuleChunker.CreateRuleSpecs(
+            combinedProfile,
+            "genComb",
+            DummyExe,
+            prefixes);
+
+        Assert.Equal(2, combinedSpecs.Count);
+        Assert.Equal(combinedProfile, combinedSpecs[0].Metadata.Profile);
+    }
 }

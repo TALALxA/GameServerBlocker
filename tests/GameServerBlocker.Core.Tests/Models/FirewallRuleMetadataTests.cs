@@ -22,6 +22,9 @@ public class FirewallRuleMetadataTests
 
     [Theory]
     [InlineData("[gsb:v1;profile=Asia;gen=g49x;chunk=2/5;dir=Inbound]", BlockingProfile.Asia, "g49x", 2, 5, RuleDirection.Inbound)]
+    [InlineData("[gsb:v1;profile=NorthAmerica;gen=na1;chunk=1/2;dir=Outbound]", BlockingProfile.NorthAmerica, "na1", 1, 2, RuleDirection.Outbound)]
+    [InlineData("[gsb:v1;profile=SouthAmerica;gen=sa1;chunk=1/1;dir=Inbound]", BlockingProfile.SouthAmerica, "sa1", 1, 1, RuleDirection.Inbound)]
+    [InlineData("[gsb:v1;profile=Oceania;gen=oce1;chunk=1/1;dir=Outbound]", BlockingProfile.Oceania, "oce1", 1, 1, RuleDirection.Outbound)]
     [InlineData("[gsb:v1;profile=OutsideEurope;gen=test_gen;chunk=1/1;dir=Outbound]", BlockingProfile.OutsideEurope, "test_gen", 1, 1, RuleDirection.Outbound)]
     [InlineData("[gsb:v1;profile=AllowAll;gen=0;chunk=1/1;dir=Inbound]", BlockingProfile.AllowAll, "0", 1, 1, RuleDirection.Inbound)]
     public void TryParse_ValidMarker_ReturnsTrueAndCorrectFields(
@@ -67,6 +70,29 @@ public class FirewallRuleMetadataTests
             GenerationId: "alpha-beta-99",
             ChunkIndex: 3,
             TotalChunks: 4,
+            Direction: RuleDirection.Outbound);
+
+        var formatted = original.Format();
+        var parsedSuccess = FirewallRuleMetadata.TryParse(formatted, out var parsed);
+
+        Assert.True(parsedSuccess);
+        Assert.NotNull(parsed);
+        Assert.Equal(original, parsed);
+    }
+
+    [Theory]
+    [InlineData(BlockingProfile.NorthAmerica)]
+    [InlineData(BlockingProfile.SouthAmerica)]
+    [InlineData(BlockingProfile.Oceania)]
+    [InlineData(BlockingProfile.NorthAmerica | BlockingProfile.SouthAmerica)]
+    [InlineData(BlockingProfile.AllRegions)]
+    public void RoundTrip_NewRegionsAndDynamicFlags_PreservesAllProperties(BlockingProfile profile)
+    {
+        var original = new FirewallRuleMetadata(
+            Profile: profile,
+            GenerationId: "dyn-gen-123",
+            ChunkIndex: 1,
+            TotalChunks: 2,
             Direction: RuleDirection.Outbound);
 
         var formatted = original.Format();
