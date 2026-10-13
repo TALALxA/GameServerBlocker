@@ -513,7 +513,7 @@ public class MainViewModelTests
     {
         var (vm, _, _, _, _, _) = CreateSut();
 
-        Assert.Equal(8, vm.ProfileCards.Count);
+        Assert.Equal(10, vm.ProfileCards.Count);
 
         var allowAll = vm.ProfileCards.First(c => c.Profile == BlockingProfile.AllowAll);
         Assert.Equal("Allow All Servers", allowAll.Title);
@@ -538,6 +538,14 @@ public class MainViewModelTests
         Assert.Equal("Block North America", na.Title);
         Assert.Equal("Prevents matchmaking on North America servers", na.Subtitle);
 
+        var sa = vm.ProfileCards.First(c => c.Profile == BlockingProfile.SouthAmerica);
+        Assert.Equal("Block South America", sa.Title);
+        Assert.Equal("Prevents matchmaking on South America servers", sa.Subtitle);
+
+        var oce = vm.ProfileCards.First(c => c.Profile == BlockingProfile.Oceania);
+        Assert.Equal("Block Oceania", oce.Title);
+        Assert.Equal("Prevents matchmaking on Oceania servers", oce.Subtitle);
+
         var outsideEu = vm.ProfileCards.First(c => c.Profile == BlockingProfile.OutsideEurope);
         Assert.Equal("Europe Only", outsideEu.Title);
         Assert.Equal("Blocks other regions to force EU matches", outsideEu.Subtitle);
@@ -559,7 +567,7 @@ public class MainViewModelTests
         Assert.False(vm.IsOverwatchSelected);
         Assert.True(vm.IsDeadlockSelected);
         Assert.Equal("Deadlock", vm.GameDisplayName);
-        Assert.Equal(8, vm.ProfileCards.Count);
+        Assert.Equal(10, vm.ProfileCards.Count);
 
         foreach (var card in vm.ProfileCards)
         {
@@ -698,7 +706,7 @@ public class MainViewModelTests
     {
         var (vm, _, _, _, _, _) = CreateSut();
 
-        Assert.Equal(4, vm.ServerRegions.Count);
+        Assert.Equal(6, vm.ServerRegions.Count);
         Assert.Equal("Middle East", vm.ServerRegions[0].Name);
         Assert.Equal("Dubai, Doha, Dammam", vm.ServerRegions[0].Locations);
         Assert.Equal("Asia", vm.ServerRegions[1].Name);
@@ -708,15 +716,23 @@ public class MainViewModelTests
         Assert.Contains("Madrid", vm.ServerRegions[2].Locations);
         Assert.Equal("North America", vm.ServerRegions[3].Name);
         Assert.Contains("Chicago", vm.ServerRegions[3].Locations);
+        Assert.Equal("South America", vm.ServerRegions[4].Name);
+        Assert.Contains("Sao Paulo", vm.ServerRegions[4].Locations);
+        Assert.Equal("Oceania", vm.ServerRegions[5].Name);
+        Assert.Contains("Sydney", vm.ServerRegions[5].Locations);
 
         vm.PopulateServerRegions("deadlock");
-        Assert.Equal(4, vm.ServerRegions.Count);
+        Assert.Equal(6, vm.ServerRegions.Count);
         Assert.Equal("Dubai", vm.ServerRegions[0].Locations);
         Assert.Contains("Hong Kong", vm.ServerRegions[1].Locations);
         Assert.Contains("Mumbai", vm.ServerRegions[1].Locations);
         Assert.Contains("Madrid", vm.ServerRegions[2].Locations);
         Assert.Equal("North America", vm.ServerRegions[3].Name);
         Assert.Contains("Chicago", vm.ServerRegions[3].Locations);
+        Assert.Equal("South America", vm.ServerRegions[4].Name);
+        Assert.Contains("Sao Paulo", vm.ServerRegions[4].Locations);
+        Assert.Equal("Oceania", vm.ServerRegions[5].Name);
+        Assert.Equal("Sydney", vm.ServerRegions[5].Locations);
     }
 
     [Fact]
@@ -728,6 +744,8 @@ public class MainViewModelTests
         var asia = vm.ServerRegions.First(r => r.Id == "Asia");
         var eu = vm.ServerRegions.First(r => r.Id == "Europe");
         var na = vm.ServerRegions.First(r => r.Id == "NorthAmerica");
+        var sa = vm.ServerRegions.First(r => r.Id == "SouthAmerica");
+        var oce = vm.ServerRegions.First(r => r.Id == "Oceania");
 
         Assert.Equal(BlockingProfile.AllowAll, vm.SelectedProfile);
         Assert.Equal("Blocked: None", vm.BlockedRegionsSummaryText);
@@ -737,19 +755,21 @@ public class MainViewModelTests
         Assert.True(me.IsBlocked);
         Assert.Equal(BlockingProfile.MiddleEast, vm.SelectedProfile);
         Assert.Equal("Blocked: Middle East", vm.BlockedRegionsSummaryText);
-        Assert.Equal("Matchmaking on: Asia, Europe, North America", vm.MatchmakingSummaryText);
+        Assert.Equal("Matchmaking on: Asia, Europe, North America, South America, Oceania", vm.MatchmakingSummaryText);
 
         vm.ToggleRegion(asia);
         Assert.True(asia.IsBlocked);
         Assert.Equal(BlockingProfile.OutsideEurope, vm.SelectedProfile);
         Assert.Equal("Blocked: Middle East, Asia", vm.BlockedRegionsSummaryText);
-        Assert.Equal("Matchmaking on: Europe, North America", vm.MatchmakingSummaryText);
+        Assert.Equal("Matchmaking on: Europe, North America, South America, Oceania", vm.MatchmakingSummaryText);
 
         vm.BlockAllRegions();
         Assert.True(me.IsBlocked);
         Assert.True(asia.IsBlocked);
         Assert.True(eu.IsBlocked);
         Assert.True(na.IsBlocked);
+        Assert.True(sa.IsBlocked);
+        Assert.True(oce.IsBlocked);
         Assert.Equal(BlockingProfile.AllRegions, vm.SelectedProfile);
         Assert.Equal("Blocked: All regions", vm.BlockedRegionsSummaryText);
         Assert.Equal("Matchmaking on: No servers (all blocked)", vm.MatchmakingSummaryText);
@@ -759,6 +779,8 @@ public class MainViewModelTests
         Assert.False(asia.IsBlocked);
         Assert.False(eu.IsBlocked);
         Assert.False(na.IsBlocked);
+        Assert.False(sa.IsBlocked);
+        Assert.False(oce.IsBlocked);
         Assert.Equal(BlockingProfile.AllowAll, vm.SelectedProfile);
         Assert.Equal("Blocked: None", vm.BlockedRegionsSummaryText);
         Assert.Equal("Matchmaking on: All servers", vm.MatchmakingSummaryText);
@@ -772,30 +794,56 @@ public class MainViewModelTests
         var asia = vm.ServerRegions.First(r => r.Id == "Asia");
         var eu = vm.ServerRegions.First(r => r.Id == "Europe");
         var na = vm.ServerRegions.First(r => r.Id == "NorthAmerica");
+        var sa = vm.ServerRegions.First(r => r.Id == "SouthAmerica");
+        var oce = vm.ServerRegions.First(r => r.Id == "Oceania");
 
         vm.ActiveProfile = BlockingProfile.Europe;
         Assert.False(me.IsActive);
         Assert.False(asia.IsActive);
         Assert.True(eu.IsActive);
         Assert.False(na.IsActive);
+        Assert.False(sa.IsActive);
+        Assert.False(oce.IsActive);
 
         vm.ActiveProfile = BlockingProfile.NorthAmerica;
         Assert.False(me.IsActive);
         Assert.False(asia.IsActive);
         Assert.False(eu.IsActive);
         Assert.True(na.IsActive);
+        Assert.False(sa.IsActive);
+        Assert.False(oce.IsActive);
+
+        vm.ActiveProfile = BlockingProfile.SouthAmerica;
+        Assert.False(me.IsActive);
+        Assert.False(asia.IsActive);
+        Assert.False(eu.IsActive);
+        Assert.False(na.IsActive);
+        Assert.True(sa.IsActive);
+        Assert.False(oce.IsActive);
+
+        vm.ActiveProfile = BlockingProfile.Oceania;
+        Assert.False(me.IsActive);
+        Assert.False(asia.IsActive);
+        Assert.False(eu.IsActive);
+        Assert.False(na.IsActive);
+        Assert.False(sa.IsActive);
+        Assert.True(oce.IsActive);
 
         vm.ActiveProfile = BlockingProfile.OutsideEurope;
         Assert.True(me.IsActive);
         Assert.True(asia.IsActive);
         Assert.False(eu.IsActive);
         Assert.False(na.IsActive);
+        Assert.False(sa.IsActive);
+        Assert.False(oce.IsActive);
 
         vm.ActiveProfile = BlockingProfile.AllRegions;
         Assert.True(me.IsActive);
         Assert.True(asia.IsActive);
         Assert.True(eu.IsActive);
         Assert.True(na.IsActive);
+        Assert.True(sa.IsActive);
+        Assert.True(oce.IsActive);
     }
 
     [Fact]

@@ -47,7 +47,17 @@ public enum BlockingProfile
     NorthAmerica = 1 << 3,
 
     /// <summary>
+    /// Blocks South America regional server ranges.
+    /// </summary>
+    SouthAmerica = 1 << 4,
+
+    /// <summary>
+    /// Blocks Oceania and Australia regional server ranges.
+    /// </summary>
+    Oceania = 1 << 5,
+
+    /// <summary>
     /// Blocks all regional server ranges across supported regions.
     /// </summary>
-    AllRegions = MiddleEast | Asia | Europe | NorthAmerica
+    AllRegions = MiddleEast | Asia | Europe | NorthAmerica | SouthAmerica | Oceania
 }

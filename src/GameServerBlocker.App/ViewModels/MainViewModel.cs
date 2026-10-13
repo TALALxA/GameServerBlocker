@@ -148,6 +148,8 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.Asia => "Asia Blocked",
         BlockingProfile.Europe => "Europe Blocked",
         BlockingProfile.NorthAmerica => "North America Blocked",
+        BlockingProfile.SouthAmerica => "South America Blocked",
+        BlockingProfile.Oceania => "Oceania Blocked",
         BlockingProfile.OutsideEurope => "Europe Only",
         BlockingProfile.OutsideMiddleEast => "Middle East Only",
         BlockingProfile.OutsideAsia => "Asia Only",
@@ -165,6 +167,8 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.Asia => $"{GameDisplayName}: Asia servers blocked by Windows Firewall",
         BlockingProfile.Europe => $"{GameDisplayName}: Europe servers blocked by Windows Firewall",
         BlockingProfile.NorthAmerica => $"{GameDisplayName}: North America servers blocked by Windows Firewall",
+        BlockingProfile.SouthAmerica => $"{GameDisplayName}: South America servers blocked by Windows Firewall",
+        BlockingProfile.Oceania => $"{GameDisplayName}: Oceania servers blocked by Windows Firewall",
         BlockingProfile.OutsideEurope => $"{GameDisplayName}: All servers outside Europe blocked by Windows Firewall",
         BlockingProfile.OutsideMiddleEast => $"{GameDisplayName}: All servers outside Middle East blocked by Windows Firewall",
         BlockingProfile.OutsideAsia => $"{GameDisplayName}: All servers outside Asia blocked by Windows Firewall",
@@ -535,6 +539,14 @@ public partial class MainViewModel : ObservableObject
             case BlockingProfile.NorthAmerica:
                 SelectedFilterMode = ServerFilterMode.BlockRegion;
                 SelectedBlockRegion = "North America";
+                break;
+            case BlockingProfile.SouthAmerica:
+                SelectedFilterMode = ServerFilterMode.BlockRegion;
+                SelectedBlockRegion = "South America";
+                break;
+            case BlockingProfile.Oceania:
+                SelectedFilterMode = ServerFilterMode.BlockRegion;
+                SelectedBlockRegion = "Oceania";
                 break;
             case BlockingProfile.OutsideEurope:
                 SelectedFilterMode = ServerFilterMode.AllowOnlyRegion;
@@ -912,6 +924,8 @@ public partial class MainViewModel : ObservableObject
         BlockingProfile.Asia => $"{SelectedGame.DisplayName}: Asia servers are now blocked.",
         BlockingProfile.Europe => $"{SelectedGame.DisplayName}: Europe servers are now blocked.",
         BlockingProfile.NorthAmerica => $"{SelectedGame.DisplayName}: North America servers are now blocked.",
+        BlockingProfile.SouthAmerica => $"{SelectedGame.DisplayName}: South America servers are now blocked.",
+        BlockingProfile.Oceania => $"{SelectedGame.DisplayName}: Oceania servers are now blocked.",
         BlockingProfile.OutsideEurope => $"{SelectedGame.DisplayName}: Europe only (all other regions blocked).",
         BlockingProfile.OutsideMiddleEast => $"{SelectedGame.DisplayName}: Middle East only (all other regions blocked).",
         BlockingProfile.OutsideAsia => $"{SelectedGame.DisplayName}: Asia only (all other regions blocked).",
@@ -931,6 +945,8 @@ public partial class MainViewModel : ObservableObject
                 ServerRegions.Add(new ServerRegionItemViewModel("Asia", "Asia", "Tokyo, Seoul, Singapore, Hong Kong, Mumbai", onChanged: OnRegionItemChanged));
                 ServerRegions.Add(new ServerRegionItemViewModel("Europe", "Europe", "Frankfurt, Amsterdam, London, Paris, Madrid", onChanged: OnRegionItemChanged));
                 ServerRegions.Add(new ServerRegionItemViewModel("NorthAmerica", "North America", "Virginia, Chicago, Los Angeles, Dallas, Seattle", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("SouthAmerica", "South America", "Sao Paulo, Santiago, Buenos Aires, Lima", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("Oceania", "Oceania", "Sydney", onChanged: OnRegionItemChanged));
             }
             else
             {
@@ -938,6 +954,8 @@ public partial class MainViewModel : ObservableObject
                 ServerRegions.Add(new ServerRegionItemViewModel("Asia", "Asia", "Tokyo, Seoul, Singapore, Taiwan, Hong Kong", onChanged: OnRegionItemChanged));
                 ServerRegions.Add(new ServerRegionItemViewModel("Europe", "Europe", "Frankfurt, Amsterdam, London, Paris, Madrid", onChanged: OnRegionItemChanged));
                 ServerRegions.Add(new ServerRegionItemViewModel("NorthAmerica", "North America", "Chicago, Los Angeles, Washington, Virginia", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("SouthAmerica", "South America", "Sao Paulo, Santiago", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("Oceania", "Oceania", "Sydney, Melbourne", onChanged: OnRegionItemChanged));
             }
         }
         finally
@@ -958,6 +976,10 @@ public partial class MainViewModel : ObservableObject
                         || profile is BlockingProfile.OutsideMiddleEast or BlockingProfile.OutsideAsia or BlockingProfile.AllRegions;
         bool naActive = profile.HasFlag(BlockingProfile.NorthAmerica)
                         || profile == BlockingProfile.AllRegions;
+        bool saActive = profile.HasFlag(BlockingProfile.SouthAmerica)
+                        || profile == BlockingProfile.AllRegions;
+        bool oceActive = profile.HasFlag(BlockingProfile.Oceania)
+                        || profile == BlockingProfile.AllRegions;
 
         foreach (var region in ServerRegions)
         {
@@ -967,6 +989,8 @@ public partial class MainViewModel : ObservableObject
                 "Asia" => asiaActive,
                 "Europe" => euActive,
                 "NorthAmerica" => naActive,
+                "SouthAmerica" => saActive,
+                "Oceania" => oceActive,
                 _ => false
             };
 
@@ -1000,40 +1024,37 @@ public partial class MainViewModel : ObservableObject
         bool asiaBlocked = ServerRegions.FirstOrDefault(r => r.Id == "Asia")?.IsBlocked ?? false;
         bool euBlocked = ServerRegions.FirstOrDefault(r => r.Id == "Europe")?.IsBlocked ?? false;
         bool naBlocked = ServerRegions.FirstOrDefault(r => r.Id == "NorthAmerica")?.IsBlocked ?? false;
+        bool saBlocked = ServerRegions.FirstOrDefault(r => r.Id == "SouthAmerica")?.IsBlocked ?? false;
+        bool oceBlocked = ServerRegions.FirstOrDefault(r => r.Id == "Oceania")?.IsBlocked ?? false;
 
-        if (meBlocked && asiaBlocked && euBlocked && naBlocked)
+        int blockedCount = (meBlocked ? 1 : 0) + (asiaBlocked ? 1 : 0) + (euBlocked ? 1 : 0) + (naBlocked ? 1 : 0) + (saBlocked ? 1 : 0) + (oceBlocked ? 1 : 0);
+
+        if (blockedCount == ServerRegions.Count && ServerRegions.Count > 0)
         {
             SelectedProfile = BlockingProfile.AllRegions;
         }
-        else if (!meBlocked && !asiaBlocked && !euBlocked && !naBlocked)
+        else if (blockedCount == 0)
         {
             SelectedProfile = BlockingProfile.AllowAll;
         }
-        else if (meBlocked && !asiaBlocked && !euBlocked && !naBlocked)
+        else if (blockedCount == 1)
         {
-            SelectedProfile = BlockingProfile.MiddleEast;
+            if (meBlocked) SelectedProfile = BlockingProfile.MiddleEast;
+            else if (asiaBlocked) SelectedProfile = BlockingProfile.Asia;
+            else if (euBlocked) SelectedProfile = BlockingProfile.Europe;
+            else if (naBlocked) SelectedProfile = BlockingProfile.NorthAmerica;
+            else if (saBlocked) SelectedProfile = BlockingProfile.SouthAmerica;
+            else if (oceBlocked) SelectedProfile = BlockingProfile.Oceania;
         }
-        else if (!meBlocked && asiaBlocked && !euBlocked && !naBlocked)
-        {
-            SelectedProfile = BlockingProfile.Asia;
-        }
-        else if (!meBlocked && !asiaBlocked && euBlocked && !naBlocked)
-        {
-            SelectedProfile = BlockingProfile.Europe;
-        }
-        else if (!meBlocked && !asiaBlocked && !euBlocked && naBlocked)
-        {
-            SelectedProfile = BlockingProfile.NorthAmerica;
-        }
-        else if (meBlocked && asiaBlocked && !euBlocked && !naBlocked)
+        else if (meBlocked && asiaBlocked && !euBlocked && !naBlocked && !saBlocked && !oceBlocked)
         {
             SelectedProfile = BlockingProfile.OutsideEurope;
         }
-        else if (!meBlocked && asiaBlocked && euBlocked && !naBlocked)
+        else if (!meBlocked && asiaBlocked && euBlocked && !naBlocked && !saBlocked && !oceBlocked)
         {
             SelectedProfile = BlockingProfile.OutsideMiddleEast;
         }
-        else if (meBlocked && !asiaBlocked && euBlocked && !naBlocked)
+        else if (meBlocked && !asiaBlocked && euBlocked && !naBlocked && !saBlocked && !oceBlocked)
         {
             SelectedProfile = BlockingProfile.OutsideAsia;
         }
@@ -1044,6 +1065,8 @@ public partial class MainViewModel : ObservableObject
             if (asiaBlocked) p |= BlockingProfile.Asia;
             if (euBlocked) p |= BlockingProfile.Europe;
             if (naBlocked) p |= BlockingProfile.NorthAmerica;
+            if (saBlocked) p |= BlockingProfile.SouthAmerica;
+            if (oceBlocked) p |= BlockingProfile.Oceania;
             SelectedProfile = p;
         }
 

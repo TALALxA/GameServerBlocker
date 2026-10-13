@@ -91,6 +91,30 @@ public class ScopeClassifierTests
     }
 
     [Theory]
+    [InlineData("southamerica-east1", true)]
+    [InlineData("southamerica-west1", true)]
+    [InlineData("us-central1", false)]
+    [InlineData("europe-west1", false)]
+    [InlineData("global", false)]
+    [InlineData("", false)]
+    public void MatchesProfile_SouthAmerica_MatchesSouthAmericaPrefixes(string scope, bool expected)
+    {
+        Assert.Equal(expected, ScopeClassifier.MatchesProfile(BlockingProfile.SouthAmerica, scope));
+    }
+
+    [Theory]
+    [InlineData("australia-southeast1", true)]
+    [InlineData("australia-southeast2", true)]
+    [InlineData("asia-east1", false)]
+    [InlineData("europe-west1", false)]
+    [InlineData("global", false)]
+    [InlineData("", false)]
+    public void MatchesProfile_Oceania_MatchesAustraliaPrefixes(string scope, bool expected)
+    {
+        Assert.Equal(expected, ScopeClassifier.MatchesProfile(BlockingProfile.Oceania, scope));
+    }
+
+    [Theory]
     [InlineData("europe-west1", false)] // EU scopes NOT blocked
     [InlineData("europe-west3", false)]
     [InlineData("europe-north1", false)]

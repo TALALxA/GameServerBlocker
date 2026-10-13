@@ -42,6 +42,8 @@ public static partial class ScopeClassifier
             BlockingProfile.Europe => normalizedScope.StartsWith("europe-", StringComparison.Ordinal),
             BlockingProfile.NorthAmerica => normalizedScope.StartsWith("us-", StringComparison.Ordinal)
                                             || normalizedScope.StartsWith("northamerica-", StringComparison.Ordinal),
+            BlockingProfile.SouthAmerica => normalizedScope.StartsWith("southamerica-", StringComparison.Ordinal),
+            BlockingProfile.Oceania => normalizedScope.StartsWith("australia-", StringComparison.Ordinal),
             BlockingProfile.OutsideEurope => !normalizedScope.StartsWith("europe-", StringComparison.Ordinal),
             BlockingProfile.OutsideMiddleEast => !normalizedScope.StartsWith("me-", StringComparison.Ordinal),
             BlockingProfile.OutsideAsia => !(normalizedScope.StartsWith("asia-", StringComparison.Ordinal)
@@ -65,6 +67,12 @@ public static partial class ScopeClassifier
 
         if (profile.HasFlag(BlockingProfile.NorthAmerica) && (normalizedScope.StartsWith("us-", StringComparison.Ordinal)
             || normalizedScope.StartsWith("northamerica-", StringComparison.Ordinal)))
+            return true;
+
+        if (profile.HasFlag(BlockingProfile.SouthAmerica) && normalizedScope.StartsWith("southamerica-", StringComparison.Ordinal))
+            return true;
+
+        if (profile.HasFlag(BlockingProfile.Oceania) && normalizedScope.StartsWith("australia-", StringComparison.Ordinal))
             return true;
 
         return false;

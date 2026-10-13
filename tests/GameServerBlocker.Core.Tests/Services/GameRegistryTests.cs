@@ -95,19 +95,23 @@ public class GameRegistryTests
 
         foreach (var game in registry.Games)
         {
-            Assert.Equal(8, game.SupportedProfiles.Count);
+            Assert.Equal(10, game.SupportedProfiles.Count);
             Assert.Equal(BlockingProfile.AllowAll, game.SupportedProfiles[0].Profile);
             Assert.Equal(BlockingProfile.MiddleEast, game.SupportedProfiles[1].Profile);
             Assert.Equal(BlockingProfile.Asia, game.SupportedProfiles[2].Profile);
             Assert.Equal(BlockingProfile.Europe, game.SupportedProfiles[3].Profile);
             Assert.Equal(BlockingProfile.NorthAmerica, game.SupportedProfiles[4].Profile);
-            Assert.Equal(BlockingProfile.OutsideEurope, game.SupportedProfiles[5].Profile);
-            Assert.Equal(BlockingProfile.OutsideMiddleEast, game.SupportedProfiles[6].Profile);
-            Assert.Equal(BlockingProfile.OutsideAsia, game.SupportedProfiles[7].Profile);
+            Assert.Equal(BlockingProfile.SouthAmerica, game.SupportedProfiles[5].Profile);
+            Assert.Equal(BlockingProfile.Oceania, game.SupportedProfiles[6].Profile);
+            Assert.Equal(BlockingProfile.OutsideEurope, game.SupportedProfiles[7].Profile);
+            Assert.Equal(BlockingProfile.OutsideMiddleEast, game.SupportedProfiles[8].Profile);
+            Assert.Equal(BlockingProfile.OutsideAsia, game.SupportedProfiles[9].Profile);
 
             Assert.Equal("Block Europe", game.SupportedProfiles[3].Title);
             Assert.Equal("Prevents matchmaking on Europe servers", game.SupportedProfiles[3].Subtitle);
             Assert.Equal("Block North America", game.SupportedProfiles[4].Title);
+            Assert.Equal("Block South America", game.SupportedProfiles[5].Title);
+            Assert.Equal("Block Oceania", game.SupportedProfiles[6].Title);
         }
     }
 

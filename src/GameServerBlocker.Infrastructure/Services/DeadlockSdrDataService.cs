@@ -64,6 +64,19 @@ public sealed class DeadlockSdrDataService : IServerDataSource
         "eat"  // Wenatchee
     };
 
+    private static readonly HashSet<string> SouthAmericanPops = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "gru", // Sao Paulo (Brazil)
+        "scl", // Santiago (Chile)
+        "eze", // Buenos Aires (Argentina)
+        "lim"  // Lima (Peru)
+    };
+
+    private static readonly HashSet<string> OceanianPops = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "syd"  // Sydney (Australia)
+    };
+
     private readonly HttpClient _httpClient;
     private readonly ILogger<DeadlockSdrDataService>? _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -166,6 +179,16 @@ public sealed class DeadlockSdrDataService : IServerDataSource
                 .DistinctBy(p => p.Network)
                 .ToList(),
 
+            BlockingProfile.SouthAmerica => feed.Prefixes
+                .Where(p => SouthAmericanPops.Contains(p.Scope))
+                .DistinctBy(p => p.Network)
+                .ToList(),
+
+            BlockingProfile.Oceania => feed.Prefixes
+                .Where(p => OceanianPops.Contains(p.Scope))
+                .DistinctBy(p => p.Network)
+                .ToList(),
+
             BlockingProfile.OutsideEurope => feed.Prefixes
                 .Where(p => !EuropeanPops.Contains(p.Scope))
                 .DistinctBy(p => p.Network)
@@ -182,7 +205,7 @@ public sealed class DeadlockSdrDataService : IServerDataSource
                 .ToList(),
 
             BlockingProfile.AllRegions => feed.Prefixes
-                .Where(p => MiddleEastPops.Contains(p.Scope) || AsianPops.Contains(p.Scope) || EuropeanPops.Contains(p.Scope) || NorthAmericanPops.Contains(p.Scope))
+                .Where(p => MiddleEastPops.Contains(p.Scope) || AsianPops.Contains(p.Scope) || EuropeanPops.Contains(p.Scope) || NorthAmericanPops.Contains(p.Scope) || SouthAmericanPops.Contains(p.Scope) || OceanianPops.Contains(p.Scope))
                 .DistinctBy(p => p.Network)
                 .ToList(),
 
@@ -201,6 +224,10 @@ public sealed class DeadlockSdrDataService : IServerDataSource
             result.AddRange(feed.Prefixes.Where(p => EuropeanPops.Contains(p.Scope)));
         if (profile.HasFlag(BlockingProfile.NorthAmerica))
             result.AddRange(feed.Prefixes.Where(p => NorthAmericanPops.Contains(p.Scope)));
+        if (profile.HasFlag(BlockingProfile.SouthAmerica))
+            result.AddRange(feed.Prefixes.Where(p => SouthAmericanPops.Contains(p.Scope)));
+        if (profile.HasFlag(BlockingProfile.Oceania))
+            result.AddRange(feed.Prefixes.Where(p => OceanianPops.Contains(p.Scope)));
 
         return result.DistinctBy(p => p.Network).ToList();
     }

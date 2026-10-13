@@ -44,6 +44,18 @@ public class DeadlockSdrDataServiceTests
           "relays": [
             { "ipv4": "162.254.193.71", "port_range": [27015, 27140] }
           ]
+        },
+        "gru": {
+          "desc": "Sao Paulo (Brazil)",
+          "relays": [
+            { "ipv4": "177.54.148.10", "port_range": [27015, 27060] }
+          ]
+        },
+        "syd": {
+          "desc": "Sydney (Australia)",
+          "relays": [
+            { "ipv4": "103.10.125.10", "port_range": [27015, 27060] }
+          ]
         }
       }
     }
@@ -56,7 +68,7 @@ public class DeadlockSdrDataServiceTests
         var feed = await DeadlockSdrDataService.ParseSdrConfigStreamAsync(stream);
 
         Assert.Equal("1790374330", feed.SyncToken);
-        Assert.Equal(7, feed.Prefixes.Count); // 2 ams + 2 dxb + 1 fra + 1 tyo + 1 ord
+        Assert.Equal(9, feed.Prefixes.Count); // 2 ams + 2 dxb + 1 fra + 1 tyo + 1 ord + 1 gru + 1 syd
         Assert.All(feed.Prefixes, p => Assert.Equal("Steam Datagram Relay", p.Service));
         Assert.All(feed.Prefixes, p => Assert.False(p.IsIpv6));
     }
@@ -106,6 +118,26 @@ public class DeadlockSdrDataServiceTests
 
         Assert.Single(prefixes);
         Assert.Equal("ord", prefixes[0].Scope);
+    }
+
+    [Fact]
+    public async Task GetPrefixesForProfileAsync_SouthAmerica_ReturnsOnlySouthAmericanRelays()
+    {
+        var service = CreateServiceWithSampleJson();
+        var prefixes = await service.GetPrefixesForProfileAsync(BlockingProfile.SouthAmerica);
+
+        Assert.Single(prefixes);
+        Assert.Equal("gru", prefixes[0].Scope);
+    }
+
+    [Fact]
+    public async Task GetPrefixesForProfileAsync_Oceania_ReturnsOnlyOceanianRelays()
+    {
+        var service = CreateServiceWithSampleJson();
+        var prefixes = await service.GetPrefixesForProfileAsync(BlockingProfile.Oceania);
+
+        Assert.Single(prefixes);
+        Assert.Equal("syd", prefixes[0].Scope);
     }
 
     [Fact]
