@@ -148,11 +148,6 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
                 .DistinctBy(p => p.Network)
                 .ToList(),
 
-            BlockingProfile.MiddleEast => feed.Prefixes
-                .Where(p => p.Scope.Equals("me", StringComparison.OrdinalIgnoreCase))
-                .DistinctBy(p => p.Network)
-                .ToList(),
-
             BlockingProfile.OutsideEurope => feed.Prefixes
                 .Where(p => !p.Scope.Equals("eu", StringComparison.OrdinalIgnoreCase))
                 .DistinctBy(p => p.Network)
@@ -163,13 +158,8 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
                 .DistinctBy(p => p.Network)
                 .ToList(),
 
-            BlockingProfile.OutsideMiddleEast => feed.Prefixes
-                .Where(p => !p.Scope.Equals("me", StringComparison.OrdinalIgnoreCase))
-                .DistinctBy(p => p.Network)
-                .ToList(),
-
             BlockingProfile.AllRegions => feed.Prefixes
-                .Where(p => p.Scope is "asia" or "eu" or "na" or "sa" or "oce" or "me")
+                .Where(p => p.Scope is "asia" or "eu" or "na" or "sa" or "oce")
                 .DistinctBy(p => p.Network)
                 .ToList(),
 
@@ -195,9 +185,6 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
 
         if (profile.HasFlag(BlockingProfile.Oceania))
             result.AddRange(feed.Prefixes.Where(p => p.Scope.Equals("oce", StringComparison.OrdinalIgnoreCase)));
-
-        if (profile.HasFlag(BlockingProfile.MiddleEast))
-            result.AddRange(feed.Prefixes.Where(p => p.Scope.Equals("me", StringComparison.OrdinalIgnoreCase)));
 
         return result.DistinctBy(p => p.Network).ToList();
     }
@@ -287,12 +274,6 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
 
         if (r.StartsWith("ap-", StringComparison.Ordinal) || r.StartsWith("cn-", StringComparison.Ordinal))
             return "asia";
-
-        if (r.StartsWith("me-", StringComparison.Ordinal) || r.StartsWith("il-", StringComparison.Ordinal))
-            return "me";
-
-        if (r.StartsWith("af-", StringComparison.Ordinal))
-            return "af";
 
         return "other";
     }

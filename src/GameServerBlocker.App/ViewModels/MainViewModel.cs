@@ -506,18 +506,20 @@ public partial class MainViewModel : ObservableObject
                 ServerFilterMode.AllowAll => BlockingProfile.AllowAll,
                 ServerFilterMode.BlockRegion => SelectedBlockRegion switch
                 {
+                    "Middle East" => BlockingProfile.MiddleEast,
                     "Asia" => BlockingProfile.Asia,
                     "Europe" => BlockingProfile.Europe,
                     "North America" => BlockingProfile.NorthAmerica,
                     "South America" => BlockingProfile.SouthAmerica,
                     "Oceania" => BlockingProfile.Oceania,
-                    _ => BlockingProfile.MiddleEast
+                    _ => BlockingProfile.AllowAll
                 },
                 ServerFilterMode.AllowOnlyRegion => SelectedAllowOnlyRegion switch
                 {
                     "Middle East" => BlockingProfile.OutsideMiddleEast,
                     "Asia" => BlockingProfile.OutsideAsia,
-                    _ => BlockingProfile.OutsideEurope
+                    "Europe" => BlockingProfile.OutsideEurope,
+                    _ => BlockingProfile.AllowAll
                 },
                 _ => BlockingProfile.AllowAll
             };

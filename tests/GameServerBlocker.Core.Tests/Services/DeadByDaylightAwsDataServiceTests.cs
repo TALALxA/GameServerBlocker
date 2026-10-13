@@ -84,9 +84,9 @@ public class DeadByDaylightAwsDataServiceTests
     [InlineData("ap-northeast-1", "asia")]
     [InlineData("ap-south-1", "asia")]
     [InlineData("cn-north-1", "asia")]
-    [InlineData("me-central-1", "me")]
-    [InlineData("il-central-1", "me")]
-    [InlineData("af-south-1", "af")]
+    [InlineData("me-central-1", "other")]
+    [InlineData("il-central-1", "other")]
+    [InlineData("af-south-1", "other")]
     [InlineData("", "other")]
     [InlineData(null, "other")]
     public void ClassifyRegionScope_MapsRegionsToScopesCorrectly(string? region, string expectedScope)
