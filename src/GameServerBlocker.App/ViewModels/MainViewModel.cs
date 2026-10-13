@@ -24,7 +24,9 @@ public partial class MainViewModel : ObservableObject
     private readonly ISettingsService _settingsService;
     private readonly IFileDialogService _fileDialogService;
     private readonly IDiagnosticsDialogService? _diagnosticsDialogService;
+    private readonly IGameProcessDetector? _processDetector;
     private readonly ILogger<MainViewModel>? _logger;
+    private readonly System.Windows.Threading.DispatcherTimer? _processPollingTimer;
 
     public ObservableCollection<ProfileCardViewModel> ProfileCards { get; }
 
@@ -43,6 +45,22 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isDeadlockSelected;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    [NotifyPropertyChangedFor(nameof(GameRunningWarningMessage))]
+    [NotifyPropertyChangedFor(nameof(ApplyButtonTooltip))]
+    private bool _isGameRunning;
+
+    public string GameRunningWarningMessage =>
+        $"{SelectedGame.DisplayName} is currently running. Close the game before changing server regions to avoid matchmaking disconnects.";
+
+    public string ApplyButtonTooltip =>
+        IsGameRunning
+            ? $"Close {SelectedGame.DisplayName} before applying changes."
+            : (SelectedProfile == ActiveProfile
+                ? "Selected profile is already active"
+                : "Apply firewall rules for selected regions");
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
@@ -234,6 +252,7 @@ public partial class MainViewModel : ObservableObject
         IFileDialogService fileDialogService,
         IDiagnosticsDialogService? diagnosticsDialogService = null,
         DiagnosticsViewModel? diagnosticsViewModel = null,
+        IGameProcessDetector? processDetector = null,
         ILogger<MainViewModel>? logger = null)
     {
         _firewallService = firewallService;
@@ -242,6 +261,7 @@ public partial class MainViewModel : ObservableObject
         _fileDialogService = fileDialogService;
         _diagnosticsDialogService = diagnosticsDialogService;
         Diagnostics = diagnosticsViewModel;
+        _processDetector = processDetector;
         _logger = logger;
 
         _selectedGame = _gameRegistry.DefaultGame;
@@ -256,6 +276,23 @@ public partial class MainViewModel : ObservableObject
 
         PopulateServerRegions(_selectedGameId);
         SyncModeFromProfile(_activeProfile, updateSelection: true);
+
+        if (_processDetector != null)
+        {
+            try
+            {
+                _processPollingTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromSeconds(2)
+                };
+                _processPollingTimer.Tick += (_, _) => CheckGameRunningState();
+                _processPollingTimer.Start();
+            }
+            catch
+            {
+                // DispatcherTimer requires a Dispatcher; gracefully ignored in headless test environments
+            }
+        }
     }
 
     /// <summary>
@@ -300,6 +337,7 @@ public partial class MainViewModel : ObservableObject
 
             // 5. Populate server regions with verified active profile
             PopulateServerRegions(targetGame.Id);
+            CheckGameRunningState();
 
             // 6. Staleness check if a blocking profile is active
             if (ActiveProfile != BlockingProfile.AllowAll && settings.CheckStalenessOnStartup)
@@ -370,6 +408,7 @@ public partial class MainViewModel : ObservableObject
         SyncModeFromProfile(detectedProfile, updateSelection: true);
         UpdateCardsActiveState();
         UpdateCardsSelectedState();
+        CheckGameRunningState();
         ApplySettingsCommand.NotifyCanExecuteChanged();
 
         await _settingsService.UpdateAsync(s => s with { SelectedGameId = targetGame.Id });
@@ -403,6 +442,9 @@ public partial class MainViewModel : ObservableObject
     public bool CanApplySettings()
     {
         if (IsBusy)
+            return false;
+
+        if (IsGameRunning)
             return false;
 
         if (SelectedProfile == ActiveProfile)
@@ -594,6 +636,13 @@ public partial class MainViewModel : ObservableObject
 
         DismissError();
         DismissStatus();
+
+        if (CheckGameRunningState())
+        {
+            ShowError(GameRunningWarningMessage);
+            return;
+        }
+
         IsBusy = true;
 
         try
@@ -1002,6 +1051,25 @@ public partial class MainViewModel : ObservableObject
         }
 
         UpdateSummaryTexts();
+    }
+
+    /// <summary>
+    /// Queries the process monitor to verify if the currently selected game is running.
+    /// Updates IsGameRunning and notifies CanApplySettings commands.
+    /// </summary>
+    public bool CheckGameRunningState()
+    {
+        var isRunning = _processDetector?.IsGameRunning(SelectedGameId) ?? false;
+        if (IsGameRunning != isRunning)
+        {
+            IsGameRunning = isRunning;
+        }
+        return isRunning;
+    }
+
+    public void Dispose()
+    {
+        _processPollingTimer?.Stop();
     }
 
     private void OnRegionItemChanged()

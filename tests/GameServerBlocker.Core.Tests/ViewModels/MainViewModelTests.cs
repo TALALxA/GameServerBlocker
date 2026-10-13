@@ -142,7 +142,20 @@ public class MainViewModelTests
         public void ShowDiagnosticsDialog() => ShowCalled = true;
     }
 
-    private (MainViewModel Vm, FakeFirewallService Firewall, FakeOverwatchLocator Locator, FakeCloudDataService Cloud, FakeSettingsService Settings, FakeFileDialogService Dialog) CreateSut(FakeDiagnosticsDialogService? diagnostics = null)
+    private class FakeGameProcessDetector : IGameProcessDetector
+    {
+        public bool IsRunning { get; set; }
+        public Func<string, bool>? IsRunningFunc { get; set; }
+
+        public bool IsGameRunning(string gameId)
+        {
+            return IsRunningFunc?.Invoke(gameId) ?? IsRunning;
+        }
+    }
+
+    private (MainViewModel Vm, FakeFirewallService Firewall, FakeOverwatchLocator Locator, FakeCloudDataService Cloud, FakeSettingsService Settings, FakeFileDialogService Dialog) CreateSut(
+        FakeDiagnosticsDialogService? diagnostics = null,
+        FakeGameProcessDetector? processDetector = null)
     {
         var firewall = new FakeFirewallService();
         var locator = new FakeOverwatchLocator();
@@ -156,7 +169,7 @@ public class MainViewModelTests
         var registry = new GameServerBlocker.Infrastructure.Services.GameRegistry(cloud, locator, deadlockData, deadlockLocator);
 
         var diagVm = new DiagnosticsViewModel(firewall, cloud, locator, registry, null, settings);
-        var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics, diagVm);
+        var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics, diagVm, processDetector);
         return (vm, firewall, locator, cloud, settings, dialog);
     }
 
@@ -865,6 +878,87 @@ public class MainViewModelTests
         Assert.All(vm.ServerRegions, r => Assert.False(r.IsBlocked));
         Assert.Equal("Blocked: None", vm.BlockedRegionsSummaryText);
         Assert.Equal("Matchmaking on: All servers", vm.MatchmakingSummaryText);
+    }
+
+    [Fact]
+    public async Task CheckGameRunningState_WhenGameRunning_SetsIsGameRunningTrue_AndDisablesCanApplySettings()
+    {
+        var detector = new FakeGameProcessDetector { IsRunning = true };
+        var (vm, _, locator, _, _, _) = CreateSut(processDetector: detector);
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        // Select a different profile so CanApplySettings would otherwise be true
+        vm.SelectedProfile = BlockingProfile.MiddleEast;
+
+        Assert.True(vm.IsGameRunning);
+        Assert.False(vm.CanApplySettings());
+        Assert.False(vm.ApplySettingsCommand.CanExecute(null));
+        Assert.Contains("Overwatch 2 is currently running", vm.GameRunningWarningMessage);
+        Assert.Contains("Close Overwatch 2 before applying changes", vm.ApplyButtonTooltip);
+    }
+
+    [Fact]
+    public async Task ApplySettingsCommand_WhenGameRunning_AbortsAndDisplaysWarning()
+    {
+        var detector = new FakeGameProcessDetector { IsRunning = true };
+        var (vm, firewall, locator, _, _, _) = CreateSut(processDetector: detector);
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        vm.SelectedProfile = BlockingProfile.MiddleEast;
+
+        // Force execution if invoked directly
+        await vm.ApplySettingsCommand.ExecuteAsync(null);
+
+        // Rules must not have been applied
+        Assert.Null(firewall.LastAppliedProfile);
+        Assert.True(vm.HasErrorMessage);
+        Assert.Contains("Close the game before changing server regions", vm.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task CheckGameRunningState_WhenGameStops_ReenablesCanApplySettings()
+    {
+        var detector = new FakeGameProcessDetector { IsRunning = true };
+        var (vm, _, locator, _, _, _) = CreateSut(processDetector: detector);
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        vm.SelectedProfile = BlockingProfile.MiddleEast;
+        Assert.True(vm.IsGameRunning);
+        Assert.False(vm.CanApplySettings());
+
+        // Game exits
+        detector.IsRunning = false;
+        var isStillRunning = vm.CheckGameRunningState();
+
+        Assert.False(isStillRunning);
+        Assert.False(vm.IsGameRunning);
+        Assert.True(vm.CanApplySettings());
+        Assert.True(vm.ApplySettingsCommand.CanExecute(null));
+        Assert.Equal("Apply firewall rules for selected regions", vm.ApplyButtonTooltip);
+    }
+
+    [Fact]
+    public async Task CheckGameRunningState_WhenSwitchingGames_QueriesDetectorForNewGame()
+    {
+        var detector = new FakeGameProcessDetector
+        {
+            IsRunningFunc = gameId => gameId == "deadlock"
+        };
+        var (vm, _, locator, _, _, _) = CreateSut(processDetector: detector);
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        // Overwatch is not running
+        Assert.False(vm.IsGameRunning);
+
+        // Switch to Deadlock (which is running)
+        await vm.SelectGameAsync("deadlock");
+
+        Assert.True(vm.IsGameRunning);
+        Assert.Contains("Deadlock is currently running", vm.GameRunningWarningMessage);
     }
 }
 

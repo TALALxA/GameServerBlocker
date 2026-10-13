@@ -48,6 +48,9 @@ public static class DependencyInjection
         // System startup service
         services.AddSingleton<IStartupService, Services.WindowsStartupService>();
 
+        // Running game process monitor
+        services.AddSingleton<IGameProcessDetector, SystemGameProcessDetector>();
+
         return services;
     }
 }

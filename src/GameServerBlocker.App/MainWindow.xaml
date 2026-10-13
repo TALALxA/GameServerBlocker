@@ -335,6 +335,24 @@
 
                         <!-- Detection Status Pill (Right) -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- Running State Pill -->
+                            <Border Background="#281A0B"
+                                    BorderBrush="#F59E0B"
+                                    BorderThickness="1"
+                                    CornerRadius="14"
+                                    Padding="10,4"
+                                    Margin="0,0,8,0"
+                                    ToolTip="Game is currently running"
+                                    Visibility="{Binding IsGameRunning, Converter={StaticResource BoolToVisConverter}}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="6" Height="6" Fill="#FBBF24" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="Running"
+                                               Foreground="#FBBF24"
+                                               FontWeight="SemiBold"
+                                               FontSize="11" />
+                                </StackPanel>
+                            </Border>
+
                             <!-- Ready State Pill -->
                             <Border Background="#0B261D"
                                     BorderBrush="#10B981"
@@ -383,6 +401,31 @@
 
                 <!-- NOTIFICATION / FEEDBACK BANNERS -->
                 <StackPanel Grid.Row="1" Margin="0,0,0,12">
+                    <!-- Game Running Warning Banner -->
+                    <Border Background="{StaticResource WarningBgBrush}"
+                            BorderBrush="{StaticResource WarningBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Margin="0,0,0,8"
+                            Visibility="{Binding IsGameRunning, Converter={StaticResource BoolToVisConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="[!] " FontSize="12" FontWeight="Bold" Foreground="{StaticResource WarningTextBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding GameRunningWarningMessage}"
+                                       Foreground="{StaticResource WarningTextBrush}"
+                                       FontWeight="Medium"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       Margin="4,0,0,0" />
+                        </Grid>
+                    </Border>
+
                     <!-- Staleness Notification Banner -->
                     <Border Background="{StaticResource WarningBgBrush}"
                             BorderBrush="{StaticResource WarningBorderBrush}"
@@ -634,6 +677,7 @@
                     <Button Grid.Column="1"
                             Content="Apply Settings"
                             Command="{Binding ApplySettingsCommand}"
+                            ToolTip="{Binding ApplyButtonTooltip}"
                             Style="{StaticResource PrimaryActionButtonStyle}"
                             Height="42"
                             Padding="24,0"
