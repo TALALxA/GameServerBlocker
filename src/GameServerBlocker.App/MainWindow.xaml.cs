@@ -145,7 +145,7 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
-    private static void WmGetMinMaxInfo(IntPtr hwnd, IntPtr lParam)
+    private void WmGetMinMaxInfo(IntPtr hwnd, IntPtr lParam)
     {
         var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
 
@@ -163,6 +163,11 @@ public partial class MainWindow : Window
             mmi.ptMaxSize.x = Math.Abs(rcWorkArea.right - rcWorkArea.left);
             mmi.ptMaxSize.y = Math.Abs(rcWorkArea.bottom - rcWorkArea.top);
         }
+
+        // Lock minimum resize tracking size to MinWidth and MinHeight scaled to monitor DPI
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+        mmi.ptMinTrackSize.x = (int)Math.Ceiling(MinWidth * dpi.DpiScaleX);
+        mmi.ptMinTrackSize.y = (int)Math.Ceiling(MinHeight * dpi.DpiScaleY);
 
         Marshal.StructureToPtr(mmi, lParam, true);
     }
