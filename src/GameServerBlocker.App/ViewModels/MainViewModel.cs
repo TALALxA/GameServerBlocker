@@ -136,21 +136,21 @@ public partial class MainViewModel : ObservableObject
     private ServerFilterMode _activeFilterMode = ServerFilterMode.AllowAll;
 
     [ObservableProperty]
-    private string _selectedBlockRegion = "Middle East";
+    private string _selectedBlockRegion = string.Empty;
 
     [ObservableProperty]
-    private string _selectedAllowOnlyRegion = "Europe";
+    private string _selectedAllowOnlyRegion = string.Empty;
 
-    public IReadOnlyList<string> AvailableBlockRegions { get; } = new[] { "Middle East", "Asia", "Europe" };
+    public IReadOnlyList<string> AvailableBlockRegions { get; } = new[] { "Asia", "Europe", "North America", "South America", "Oceania", "Middle East" };
 
-    public IReadOnlyList<string> AvailableAllowOnlyRegions { get; } = new[] { "Europe", "Middle East", "Asia" };
+    public IReadOnlyList<string> AvailableAllowOnlyRegions { get; } = new[] { "Europe", "Asia", "Middle East" };
 
     public bool IsAllowAllSelected => SelectedFilterMode == ServerFilterMode.AllowAll;
     public bool IsBlockRegionSelected => SelectedFilterMode == ServerFilterMode.BlockRegion;
     public bool IsAllowOnlyRegionSelected => SelectedFilterMode == ServerFilterMode.AllowOnlyRegion;
 
     public bool IsAllowAllActive => ActiveProfile == BlockingProfile.AllowAll;
-    public bool IsBlockRegionActive => ActiveProfile is BlockingProfile.MiddleEast or BlockingProfile.Asia or BlockingProfile.Europe;
+    public bool IsBlockRegionActive => ActiveProfile is BlockingProfile.MiddleEast or BlockingProfile.Asia or BlockingProfile.Europe or BlockingProfile.NorthAmerica or BlockingProfile.SouthAmerica or BlockingProfile.Oceania;
     public bool IsAllowOnlyRegionActive => ActiveProfile is BlockingProfile.OutsideEurope or BlockingProfile.OutsideMiddleEast or BlockingProfile.OutsideAsia;
 
     partial void OnSelectedBlockRegionChanged(string value)
@@ -539,6 +539,8 @@ public partial class MainViewModel : ObservableObject
         {
             case BlockingProfile.AllowAll:
                 ActiveFilterMode = ServerFilterMode.AllowAll;
+                SelectedBlockRegion = string.Empty;
+                SelectedAllowOnlyRegion = string.Empty;
                 break;
             case BlockingProfile.MiddleEast:
                 ActiveFilterMode = ServerFilterMode.BlockRegion;
@@ -585,6 +587,8 @@ public partial class MainViewModel : ObservableObject
         {
             case BlockingProfile.AllowAll:
                 SelectedFilterMode = ServerFilterMode.AllowAll;
+                SelectedBlockRegion = string.Empty;
+                SelectedAllowOnlyRegion = string.Empty;
                 break;
             case BlockingProfile.MiddleEast:
                 SelectedFilterMode = ServerFilterMode.BlockRegion;

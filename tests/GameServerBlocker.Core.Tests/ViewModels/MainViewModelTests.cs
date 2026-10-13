@@ -1033,5 +1033,20 @@ public class MainViewModelTests
 
         Assert.Equal(BlockingProfile.Asia, vm.SelectedProfile);
     }
+
+    [Fact]
+    public void DefaultState_HasNoBlockedServers_AndMiddleEastIsNotDefault()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+
+        Assert.Equal(BlockingProfile.AllowAll, vm.SelectedProfile);
+        Assert.Equal(BlockingProfile.AllowAll, vm.ActiveProfile);
+        Assert.Equal(ServerFilterMode.AllowAll, vm.SelectedFilterMode);
+        Assert.Equal(ServerFilterMode.AllowAll, vm.ActiveFilterMode);
+        Assert.NotEqual(BlockingProfile.MiddleEast, vm.SelectedProfile);
+        Assert.NotEqual(BlockingProfile.MiddleEast, vm.ActiveProfile);
+        Assert.Empty(vm.SelectedBlockRegion);
+        Assert.Empty(vm.SelectedAllowOnlyRegion);
+    }
 }
 

@@ -137,6 +137,17 @@ public class GameRegistryTests
         }
     }
 
+    [Fact]
+    public void AllGames_FirstProfileIsAllowAll_NotMiddleEast()
+    {
+        var registry = CreateRegistry();
+        foreach (var game in registry.Games)
+        {
+            Assert.Equal(BlockingProfile.AllowAll, game.SupportedProfiles[0].Profile);
+            Assert.NotEqual(BlockingProfile.MiddleEast, game.SupportedProfiles[0].Profile);
+        }
+    }
+
     private static GameRegistry CreateRegistry()
     {
         var settings = new FakeSettings();
