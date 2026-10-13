@@ -654,12 +654,15 @@
                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                             <TextBlock Text="{Binding BlockedRegionsSummaryText}"
                                        Foreground="{StaticResource SecondaryTextBrush}"
-                                       FontSize="12" />
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,16,0" />
                             <TextBlock Text="{Binding MatchmakingSummaryText}"
                                        Foreground="{StaticResource SuccessTextBrush}"
                                        FontSize="11"
                                        FontWeight="SemiBold"
-                                       Margin="0,2,0,0" />
+                                       TextWrapping="Wrap"
+                                       Margin="0,2,16,0" />
 
                             <!-- Progress Bar & Text when Busy -->
                             <ProgressBar Style="{StaticResource ModernProgressBarStyle}"
