@@ -47,13 +47,14 @@ public class GameRegistryTests
     }
 
     [Fact]
-    public void GameRegistry_ContainsOverwatchAndDeadlock()
+    public void GameRegistry_ContainsOverwatchDeadlockAndDeadByDaylight()
     {
         var registry = CreateRegistry();
 
-        Assert.Equal(2, registry.Games.Count);
+        Assert.Equal(3, registry.Games.Count);
         Assert.NotNull(registry.GetGame("overwatch"));
         Assert.NotNull(registry.GetGame("deadlock"));
+        Assert.NotNull(registry.GetGame("deadbydaylight"));
     }
 
     [Fact]
@@ -72,11 +73,15 @@ public class GameRegistryTests
 
         var overwatch = registry.GetGame("OVERWATCH");
         var deadlock = registry.GetGame("DeadLock");
+        var dbd = registry.GetGame("DeadByDaylight");
 
         Assert.NotNull(overwatch);
         Assert.NotNull(deadlock);
+        Assert.NotNull(dbd);
         Assert.Equal("project8.exe", deadlock.ExecutableName);
         Assert.Equal(1422450u, deadlock.SteamAppId);
+        Assert.Equal("DeadByDaylight-Win64-Shipping.exe", dbd.ExecutableName);
+        Assert.Equal(381210u, dbd.SteamAppId);
     }
 
     [Fact]
@@ -89,11 +94,28 @@ public class GameRegistryTests
     }
 
     [Fact]
+    public void GameRegistry_SupportedProfiles_DeadByDaylightHasNoMiddleEast()
+    {
+        var registry = CreateRegistry();
+
+        var dbd = registry.GetGame("deadbydaylight");
+        Assert.NotNull(dbd);
+        Assert.Equal(8, dbd.SupportedProfiles.Count);
+        Assert.DoesNotContain(dbd.SupportedProfiles, p => p.Profile == BlockingProfile.MiddleEast);
+        Assert.DoesNotContain(dbd.SupportedProfiles, p => p.Profile == BlockingProfile.OutsideMiddleEast);
+        Assert.Contains(dbd.SupportedProfiles, p => p.Profile == BlockingProfile.Asia);
+        Assert.Contains(dbd.SupportedProfiles, p => p.Profile == BlockingProfile.Europe);
+        Assert.Contains(dbd.SupportedProfiles, p => p.Profile == BlockingProfile.NorthAmerica);
+        Assert.Contains(dbd.SupportedProfiles, p => p.Profile == BlockingProfile.SouthAmerica);
+        Assert.Contains(dbd.SupportedProfiles, p => p.Profile == BlockingProfile.Oceania);
+    }
+
+    [Fact]
     public void GameRegistry_SupportedProfiles_ContainsEuropeBelowAsia()
     {
         var registry = CreateRegistry();
 
-        foreach (var game in registry.Games)
+        foreach (var game in registry.Games.Where(g => g.Id != "deadbydaylight"))
         {
             Assert.Equal(10, game.SupportedProfiles.Count);
             Assert.Equal(BlockingProfile.AllowAll, game.SupportedProfiles[0].Profile);
@@ -120,11 +142,15 @@ public class GameRegistryTests
         var settings = new FakeSettings();
         var deadlockData = new DeadlockSdrDataService();
         var deadlockLocator = new DeadlockLocator(settings);
+        var dbdData = new DeadByDaylightAwsDataService();
+        var dbdLocator = new DeadByDaylightLocator(settings);
 
         return new GameRegistry(
             new FakeCloudData(),
             new FakeOverwatchLocator(),
             deadlockData,
-            deadlockLocator);
+            deadlockLocator,
+            dbdData,
+            dbdLocator);
     }
 }

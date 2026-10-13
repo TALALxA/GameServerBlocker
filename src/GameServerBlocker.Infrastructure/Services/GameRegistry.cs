@@ -15,7 +15,9 @@ public sealed class GameRegistry : IGameRegistry
         ICloudDataService overwatchDataService,
         IOverwatchLocator overwatchLocator,
         DeadlockSdrDataService deadlockDataService,
-        DeadlockLocator deadlockLocator)
+        DeadlockLocator deadlockLocator,
+        DeadByDaylightAwsDataService dbdDataService,
+        DeadByDaylightLocator dbdLocator)
     {
         var overwatchGameLocator = overwatchLocator is IGameLocator gl
             ? gl
@@ -49,6 +51,18 @@ public sealed class GameRegistry : IGameRegistry
             new(BlockingProfile.OutsideAsia, "Asia Only", "Blocks other regions to force Asia matches")
         };
 
+        var dbdProfiles = new List<ProfileDefinition>
+        {
+            new(BlockingProfile.AllowAll, "Allow All Servers", "No regions blocked (default matchmaking)"),
+            new(BlockingProfile.Asia, "Block Asia", "Prevents matchmaking on Asia servers"),
+            new(BlockingProfile.Europe, "Block Europe", "Prevents matchmaking on Europe servers"),
+            new(BlockingProfile.NorthAmerica, "Block North America", "Prevents matchmaking on North America servers"),
+            new(BlockingProfile.SouthAmerica, "Block South America", "Prevents matchmaking on South America servers"),
+            new(BlockingProfile.Oceania, "Block Oceania", "Prevents matchmaking on Oceania servers"),
+            new(BlockingProfile.OutsideEurope, "Europe Only", "Blocks other regions to force EU matches"),
+            new(BlockingProfile.OutsideAsia, "Asia Only", "Blocks other regions to force Asia matches")
+        };
+
         _games = new List<GameDefinition>
         {
             new(
@@ -67,7 +81,16 @@ public sealed class GameRegistry : IGameRegistry
                 SteamAppId: 1422450,
                 SupportedProfiles: deadlockProfiles,
                 DataSource: deadlockDataService,
-                Locator: deadlockLocator)
+                Locator: deadlockLocator),
+
+            new(
+                Id: "deadbydaylight",
+                DisplayName: "Dead by Daylight",
+                ExecutableName: "DeadByDaylight-Win64-Shipping.exe",
+                SteamAppId: 381210,
+                SupportedProfiles: dbdProfiles,
+                DataSource: dbdDataService,
+                Locator: dbdLocator)
         };
     }
 

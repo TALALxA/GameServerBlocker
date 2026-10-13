@@ -109,6 +109,10 @@ public static class FirewallRuleChunker
             fileName.Equals("project8.exe", StringComparison.OrdinalIgnoreCase))
             return "Deadlock";
 
+        if (fileName.Equals("DeadByDaylight-Win64-Shipping.exe", StringComparison.OrdinalIgnoreCase) ||
+            fileName.Equals("DeadByDaylight.exe", StringComparison.OrdinalIgnoreCase))
+            return "Dead by Daylight";
+
         var nameWithoutExt = Path.GetFileNameWithoutExtension(programPath);
         return string.IsNullOrWhiteSpace(nameWithoutExt) ? "General" : nameWithoutExt;
     }

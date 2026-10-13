@@ -38,6 +38,8 @@ public static class DependencyInjection
         services.AddSingleton<IOverwatchLocator, Locators.OverwatchLocator>();
         services.AddSingleton<DeadlockSdrDataService>();
         services.AddSingleton<Locators.DeadlockLocator>();
+        services.AddSingleton<DeadByDaylightAwsDataService>();
+        services.AddSingleton<Locators.DeadByDaylightLocator>();
         services.AddSingleton<IGameRegistry, GameRegistry>();
 
         // Windows Firewall COM and elevated IPC worker services

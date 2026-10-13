@@ -50,6 +50,9 @@ public partial class MainViewModel : ObservableObject
     private bool _isDeadlockSelected;
 
     [ObservableProperty]
+    private bool _isDeadByDaylightSelected;
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
     [NotifyPropertyChangedFor(nameof(ShowGameRunningWarning))]
     [NotifyPropertyChangedFor(nameof(GameRunningWarningMessage))]
@@ -330,6 +333,7 @@ public partial class MainViewModel : ObservableObject
             GameDisplayName = targetGame.DisplayName;
             IsOverwatchSelected = targetGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase);
             IsDeadlockSelected = targetGame.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase);
+            IsDeadByDaylightSelected = targetGame.Id.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase);
 
             Diagnostics?.SetSelectedGame(targetGame.Id);
 
@@ -400,6 +404,7 @@ public partial class MainViewModel : ObservableObject
         GameDisplayName = targetGame.DisplayName;
         IsOverwatchSelected = targetGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase);
         IsDeadlockSelected = targetGame.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase);
+        IsDeadByDaylightSelected = targetGame.Id.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase);
 
         ApplyGameExecutableState(targetGame, targetPath);
 
@@ -503,6 +508,9 @@ public partial class MainViewModel : ObservableObject
                 {
                     "Asia" => BlockingProfile.Asia,
                     "Europe" => BlockingProfile.Europe,
+                    "North America" => BlockingProfile.NorthAmerica,
+                    "South America" => BlockingProfile.SouthAmerica,
+                    "Oceania" => BlockingProfile.Oceania,
                     _ => BlockingProfile.MiddleEast
                 },
                 ServerFilterMode.AllowOnlyRegion => SelectedAllowOnlyRegion switch
@@ -1006,6 +1014,14 @@ public partial class MainViewModel : ObservableObject
                 ServerRegions.Add(new ServerRegionItemViewModel("NorthAmerica", "North America", "Virginia, Chicago, Los Angeles, Dallas, Seattle", onChanged: OnRegionItemChanged));
                 ServerRegions.Add(new ServerRegionItemViewModel("SouthAmerica", "South America", "Sao Paulo, Santiago, Buenos Aires, Lima", onChanged: OnRegionItemChanged));
                 ServerRegions.Add(new ServerRegionItemViewModel("Oceania", "Oceania", "Sydney", onChanged: OnRegionItemChanged));
+            }
+            else if (gameId.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase))
+            {
+                ServerRegions.Add(new ServerRegionItemViewModel("Asia", "Asia", "Tokyo, Seoul, Singapore, Mumbai", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("Europe", "Europe", "Frankfurt, London, Paris, Ireland", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("NorthAmerica", "North America", "Virginia, Ohio, Oregon, California", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("SouthAmerica", "South America", "Sao Paulo", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("Oceania", "Oceania", "Sydney, Melbourne", onChanged: OnRegionItemChanged));
             }
             else
             {

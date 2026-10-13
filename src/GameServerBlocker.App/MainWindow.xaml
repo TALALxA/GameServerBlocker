@@ -276,6 +276,51 @@
                                                Margin="10,0,0,0" />
                                 </Grid>
                             </Button>
+
+                            <!-- Dead by Daylight Tab -->
+                            <Button Command="{Binding SelectGameCommand}"
+                                    CommandParameter="deadbydaylight"
+                                    ToolTip="Dead by Daylight"
+                                    Margin="0,0,0,6">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GameSidebarButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDeadByDaylightSelected}" Value="True">
+                                                <Setter Property="Tag" Value="Active" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Dead by Daylight Game Logo with rounded corners -->
+                                    <Border Grid.Column="0"
+                                            Width="28" Height="28"
+                                            CornerRadius="6"
+                                            Background="#141923"
+                                            BorderBrush="#2A334A"
+                                            BorderThickness="1"
+                                            VerticalAlignment="Center">
+                                        <Image Source="Assets/deadbydaylight.png"
+                                               Width="20" Height="20"
+                                               Stretch="Uniform"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Border>
+
+                                    <!-- Full Game Name -->
+                                    <TextBlock Grid.Column="1"
+                                               Text="Dead by Daylight"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                               VerticalAlignment="Center"
+                                               Margin="10,0,0,0" />
+                                </Grid>
+                            </Button>
                         </StackPanel>
                     </Grid>
                 </Border>

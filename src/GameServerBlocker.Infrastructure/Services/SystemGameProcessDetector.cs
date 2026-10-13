@@ -11,7 +11,8 @@ public sealed class SystemGameProcessDetector : IGameProcessDetector
     private static readonly Dictionary<string, string[]> GameProcessNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ["overwatch"] = ["Overwatch"],
-        ["deadlock"] = ["project8", "deadlock"]
+        ["deadlock"] = ["project8", "deadlock"],
+        ["deadbydaylight"] = ["DeadByDaylight-Win64-Shipping", "DeadByDaylight"]
     };
 
     public bool IsGameRunning(string gameId)

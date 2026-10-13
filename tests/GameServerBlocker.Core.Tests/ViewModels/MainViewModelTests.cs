@@ -166,7 +166,9 @@ public class MainViewModelTests
 
         var deadlockData = new GameServerBlocker.Infrastructure.Services.DeadlockSdrDataService();
         var deadlockLocator = new GameServerBlocker.Infrastructure.Locators.DeadlockLocator(settings);
-        var registry = new GameServerBlocker.Infrastructure.Services.GameRegistry(cloud, locator, deadlockData, deadlockLocator);
+        var dbdData = new GameServerBlocker.Infrastructure.Services.DeadByDaylightAwsDataService();
+        var dbdLocator = new GameServerBlocker.Infrastructure.Locators.DeadByDaylightLocator(settings);
+        var registry = new GameServerBlocker.Infrastructure.Services.GameRegistry(cloud, locator, deadlockData, deadlockLocator, dbdData, dbdLocator);
 
         var diagVm = new DiagnosticsViewModel(firewall, cloud, locator, registry, null, settings);
         var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics, diagVm, processDetector);
@@ -985,6 +987,51 @@ public class MainViewModelTests
 
         Assert.True(vm.IsGameRunning);
         Assert.Equal("Close Deadlock to apply changes.", vm.GameRunningWarningMessage);
+    }
+
+    [Fact]
+    public async Task SelectGameAsync_DeadByDaylight_SetsIsDeadByDaylightSelectedAndPopulatesFiveRegionsWithoutMiddleEast()
+    {
+        var (vm, _, locator, _, _, _) = CreateSut();
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        Assert.True(vm.IsOverwatchSelected);
+        Assert.False(vm.IsDeadByDaylightSelected);
+
+        await vm.SelectGameAsync("deadbydaylight");
+
+        Assert.False(vm.IsOverwatchSelected);
+        Assert.False(vm.IsDeadlockSelected);
+        Assert.True(vm.IsDeadByDaylightSelected);
+        Assert.Equal("Dead by Daylight", vm.GameDisplayName);
+
+        // Dead by Daylight has 5 regions: Asia, Europe, North America, South America, Oceania (NO Middle East)
+        Assert.Equal(5, vm.ServerRegions.Count);
+        Assert.DoesNotContain(vm.ServerRegions, r => r.Id == "MiddleEast");
+        Assert.Contains(vm.ServerRegions, r => r.Id == "Asia");
+        Assert.Contains(vm.ServerRegions, r => r.Id == "Europe");
+        Assert.Contains(vm.ServerRegions, r => r.Id == "NorthAmerica");
+        Assert.Contains(vm.ServerRegions, r => r.Id == "SouthAmerica");
+        Assert.Contains(vm.ServerRegions, r => r.Id == "Oceania");
+
+        // Dead by Daylight has 8 supported profile cards (no ME profiles)
+        Assert.Equal(8, vm.ProfileCards.Count);
+        Assert.DoesNotContain(vm.ProfileCards, c => c.Profile == BlockingProfile.MiddleEast);
+        Assert.DoesNotContain(vm.ProfileCards, c => c.Profile == BlockingProfile.OutsideMiddleEast);
+    }
+
+    [Fact]
+    public async Task DeadByDaylight_BlockingAsia_RecomputesProfileToAsia()
+    {
+        var (vm, _, locator, _, _, _) = CreateSut();
+        await vm.InitializeAsync();
+        await vm.SelectGameAsync("deadbydaylight");
+
+        var asiaRegion = vm.ServerRegions.First(r => r.Id == "Asia");
+        asiaRegion.IsBlocked = true;
+
+        Assert.Equal(BlockingProfile.Asia, vm.SelectedProfile);
     }
 }
 
