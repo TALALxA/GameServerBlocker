@@ -406,9 +406,9 @@
                             BorderBrush="{StaticResource WarningBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8"
-                            Padding="12,10"
+                            Padding="12,8"
                             Margin="0,0,0,8"
-                            Visibility="{Binding IsGameRunning, Converter={StaticResource BoolToVisConverter}}">
+                            Visibility="{Binding ShowGameRunningWarning, Converter={StaticResource BoolToVisConverter}}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />

@@ -888,14 +888,39 @@ public class MainViewModelTests
         locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
         await vm.InitializeAsync();
 
-        // Select a different profile so CanApplySettings would otherwise be true
+        // When no region change is pending, warning banner should not show
+        Assert.True(vm.IsGameRunning);
+        Assert.False(vm.ShowGameRunningWarning);
+
+        // Select a different profile so changes are detected
         vm.SelectedProfile = BlockingProfile.MiddleEast;
 
         Assert.True(vm.IsGameRunning);
+        Assert.True(vm.ShowGameRunningWarning);
         Assert.False(vm.CanApplySettings());
         Assert.False(vm.ApplySettingsCommand.CanExecute(null));
-        Assert.Contains("Overwatch 2 is currently running", vm.GameRunningWarningMessage);
-        Assert.Contains("Close Overwatch 2 before applying changes", vm.ApplyButtonTooltip);
+        Assert.Equal("Close Overwatch 2 to apply changes.", vm.GameRunningWarningMessage);
+        Assert.Equal("Close Overwatch 2 to apply changes.", vm.ApplyButtonTooltip);
+    }
+
+    [Fact]
+    public async Task ShowGameRunningWarning_OnlyShowsWhenRegionChangeDetected_HidesWhenReverted()
+    {
+        var detector = new FakeGameProcessDetector { IsRunning = true };
+        var (vm, _, locator, _, _, _) = CreateSut(processDetector: detector);
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        // 1. Initial state (no changes): hidden
+        Assert.False(vm.ShowGameRunningWarning);
+
+        // 2. Change detected: visible
+        vm.SelectedProfile = BlockingProfile.Europe;
+        Assert.True(vm.ShowGameRunningWarning);
+
+        // 3. User reverts selection back to active profile: hidden
+        vm.SelectedProfile = vm.ActiveProfile;
+        Assert.False(vm.ShowGameRunningWarning);
     }
 
     [Fact]
@@ -914,7 +939,7 @@ public class MainViewModelTests
         // Rules must not have been applied
         Assert.Null(firewall.LastAppliedProfile);
         Assert.True(vm.HasErrorMessage);
-        Assert.Contains("Close the game before changing server regions", vm.ErrorMessage);
+        Assert.Equal("Close Overwatch 2 to apply changes.", vm.ErrorMessage);
     }
 
     [Fact]
@@ -935,6 +960,7 @@ public class MainViewModelTests
 
         Assert.False(isStillRunning);
         Assert.False(vm.IsGameRunning);
+        Assert.False(vm.ShowGameRunningWarning);
         Assert.True(vm.CanApplySettings());
         Assert.True(vm.ApplySettingsCommand.CanExecute(null));
         Assert.Equal("Apply firewall rules for selected regions", vm.ApplyButtonTooltip);
@@ -958,7 +984,7 @@ public class MainViewModelTests
         await vm.SelectGameAsync("deadlock");
 
         Assert.True(vm.IsGameRunning);
-        Assert.Contains("Deadlock is currently running", vm.GameRunningWarningMessage);
+        Assert.Equal("Close Deadlock to apply changes.", vm.GameRunningWarningMessage);
     }
 }
 

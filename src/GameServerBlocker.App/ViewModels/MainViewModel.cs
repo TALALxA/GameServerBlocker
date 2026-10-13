@@ -31,6 +31,9 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<ProfileCardViewModel> ProfileCards { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GameRunningWarningMessage))]
+    [NotifyPropertyChangedFor(nameof(ApplyButtonTooltip))]
+    [NotifyPropertyChangedFor(nameof(ShowGameRunningWarning))]
     private GameDefinition _selectedGame;
 
     [ObservableProperty]
@@ -48,22 +51,27 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowGameRunningWarning))]
     [NotifyPropertyChangedFor(nameof(GameRunningWarningMessage))]
     [NotifyPropertyChangedFor(nameof(ApplyButtonTooltip))]
     private bool _isGameRunning;
 
+    public bool ShowGameRunningWarning => IsGameRunning && SelectedProfile != ActiveProfile;
+
     public string GameRunningWarningMessage =>
-        $"{SelectedGame.DisplayName} is currently running. Close the game before changing server regions to avoid matchmaking disconnects.";
+        $"Close {SelectedGame.DisplayName} to apply changes.";
 
     public string ApplyButtonTooltip =>
         IsGameRunning
-            ? $"Close {SelectedGame.DisplayName} before applying changes."
+            ? $"Close {SelectedGame.DisplayName} to apply changes."
             : (SelectedProfile == ActiveProfile
                 ? "Selected profile is already active"
                 : "Apply firewall rules for selected regions");
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowGameRunningWarning))]
+    [NotifyPropertyChangedFor(nameof(ApplyButtonTooltip))]
     private BlockingProfile _selectedProfile = BlockingProfile.AllowAll;
 
     [ObservableProperty]
@@ -71,6 +79,8 @@ public partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsFirewallActive))]
     [NotifyPropertyChangedFor(nameof(FirewallStatusText))]
     [NotifyPropertyChangedFor(nameof(FirewallStatusTooltip))]
+    [NotifyPropertyChangedFor(nameof(ShowGameRunningWarning))]
+    [NotifyPropertyChangedFor(nameof(ApplyButtonTooltip))]
     private BlockingProfile _activeProfile = BlockingProfile.AllowAll;
 
     private bool _isSyncingProfile;
