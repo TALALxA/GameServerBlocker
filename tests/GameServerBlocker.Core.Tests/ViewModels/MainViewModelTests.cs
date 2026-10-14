@@ -1006,19 +1006,83 @@ public class MainViewModelTests
         Assert.True(vm.IsDeadByDaylightSelected);
         Assert.Equal("Dead by Daylight", vm.GameDisplayName);
 
-        // Dead by Daylight has 5 regions: Asia, Europe, North America, South America, Oceania (NO Middle East)
-        Assert.Equal(5, vm.ServerRegions.Count);
-        Assert.DoesNotContain(vm.ServerRegions, r => r.Id == "MiddleEast");
-        Assert.Contains(vm.ServerRegions, r => r.Id == "Asia");
-        Assert.Contains(vm.ServerRegions, r => r.Id == "Europe");
-        Assert.Contains(vm.ServerRegions, r => r.Id == "NorthAmerica");
-        Assert.Contains(vm.ServerRegions, r => r.Id == "SouthAmerica");
-        Assert.Contains(vm.ServerRegions, r => r.Id == "Oceania");
+        // Dead by Daylight shows all 6 continent regions; Middle East is unavailable (N/A)
+        Assert.Equal(6, vm.ServerRegions.Count);
+        var meRegion = vm.ServerRegions.First(r => r.Id == "MiddleEast");
+        Assert.False(meRegion.IsAvailable);
+        Assert.Equal("No servers in this region", meRegion.Locations);
+        Assert.Equal("N/A", meRegion.StatusText);
+        Assert.Equal("Dead by Daylight doesn't have servers in this region.", meRegion.TooltipText);
+        Assert.Equal("Dead by Daylight doesn't have servers in this region.", meRegion.EffectiveLocationsTooltip);
+        Assert.True(meRegion.ShowNotAvailableBadge);
+        Assert.False(meRegion.ShowAllowedBadge);
+        Assert.False(meRegion.ShowBlockedBadge);
+        Assert.False(meRegion.IsBlocked);
+
+        Assert.Contains(vm.ServerRegions, r => r.Id == "Asia" && r.IsAvailable);
+        Assert.Contains(vm.ServerRegions, r => r.Id == "Europe" && r.IsAvailable);
+        Assert.Contains(vm.ServerRegions, r => r.Id == "NorthAmerica" && r.IsAvailable);
+        Assert.Contains(vm.ServerRegions, r => r.Id == "SouthAmerica" && r.IsAvailable);
+        Assert.Contains(vm.ServerRegions, r => r.Id == "Oceania" && r.IsAvailable);
 
         // Dead by Daylight has 8 supported profile cards (no ME profiles)
         Assert.Equal(8, vm.ProfileCards.Count);
         Assert.DoesNotContain(vm.ProfileCards, c => c.Profile == BlockingProfile.MiddleEast);
         Assert.DoesNotContain(vm.ProfileCards, c => c.Profile == BlockingProfile.OutsideMiddleEast);
+    }
+
+    [Fact]
+    public async Task DeadByDaylight_UnavailableRegion_CannotBeToggledOrBlocked()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        await vm.InitializeAsync();
+        await vm.SelectGameAsync("deadbydaylight");
+
+        var meRegion = vm.ServerRegions.First(r => r.Id == "MiddleEast");
+        Assert.False(meRegion.IsAvailable);
+        Assert.False(meRegion.IsBlocked);
+
+        vm.ToggleRegion(meRegion);
+
+        Assert.False(meRegion.IsBlocked);
+        Assert.Equal(BlockingProfile.AllowAll, vm.SelectedProfile);
+    }
+
+    [Fact]
+    public async Task DeadByDaylight_BlockAll_OnlyBlocksAvailableRegions_AndRecomputesToAllRegions()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        await vm.InitializeAsync();
+        await vm.SelectGameAsync("deadbydaylight");
+
+        vm.BlockAllRegions();
+
+        var meRegion = vm.ServerRegions.First(r => r.Id == "MiddleEast");
+        Assert.False(meRegion.IsBlocked);
+        Assert.All(vm.ServerRegions.Where(r => r.IsAvailable), r => Assert.True(r.IsBlocked));
+        Assert.Equal(BlockingProfile.AllRegions, vm.SelectedProfile);
+        Assert.Equal("Blocked: All regions", vm.BlockedRegionsSummaryText);
+        Assert.Equal("Matchmaking on: No servers (all blocked)", vm.MatchmakingSummaryText);
+    }
+
+    [Fact]
+    public async Task DeadByDaylight_MatchmakingSummary_DoesNotIncludeUnavailableRegions()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        await vm.InitializeAsync();
+        await vm.SelectGameAsync("deadbydaylight");
+
+        // When AllowAll, matchmaking is on all available servers
+        Assert.Equal("Blocked: None", vm.BlockedRegionsSummaryText);
+        Assert.Equal("Matchmaking on: All servers", vm.MatchmakingSummaryText);
+
+        // Block Europe
+        var eu = vm.ServerRegions.First(r => r.Id == "Europe");
+        eu.IsBlocked = true;
+
+        Assert.Equal("Blocked: Europe", vm.BlockedRegionsSummaryText);
+        Assert.Equal("Matchmaking on: Asia, North America, South America, Oceania", vm.MatchmakingSummaryText);
+        Assert.DoesNotContain("Middle East", vm.MatchmakingSummaryText);
     }
 
     [Fact]
@@ -1047,6 +1111,83 @@ public class MainViewModelTests
         Assert.NotEqual(BlockingProfile.MiddleEast, vm.ActiveProfile);
         Assert.Empty(vm.SelectedBlockRegion);
         Assert.Empty(vm.SelectedAllowOnlyRegion);
+    }
+
+    [Fact]
+    public async Task ToggleRegion_WhenLastAllowedRegion_DoesNotBlock_AndShowsBottomWarning()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        await vm.InitializeAsync();
+
+        // Overwatch has 6 regions. Block 5 of them.
+        var regions = vm.ServerRegions.Where(r => r.IsAvailable).ToList();
+        for (int i = 0; i < 5; i++)
+        {
+            vm.ToggleRegion(regions[i]);
+            Assert.True(regions[i].IsBlocked);
+        }
+
+        // 1 region remains allowed
+        var lastAllowed = regions[5];
+        Assert.False(lastAllowed.IsBlocked);
+        Assert.False(vm.ShowRegionWarning);
+
+        // Attempting to toggle the last allowed region must fail
+        vm.ToggleRegion(lastAllowed);
+
+        Assert.False(lastAllowed.IsBlocked);
+        Assert.True(vm.ShowRegionWarning);
+        Assert.Equal("At least one server region must remain allowed for Overwatch 2.", vm.RegionWarningMessage);
+
+        // Toggling an already blocked region unblocks it and clears the warning
+        vm.ToggleRegion(regions[0]);
+        Assert.False(regions[0].IsBlocked);
+        Assert.False(vm.ShowRegionWarning);
+        Assert.Empty(vm.RegionWarningMessage);
+    }
+
+    [Fact]
+    public async Task DeadByDaylight_ToggleRegion_WhenLastAllowedRegion_EnforcesSafeguard()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        await vm.InitializeAsync();
+        await vm.SelectGameAsync("deadbydaylight");
+
+        // Dead by Daylight has 5 available regions
+        var availableRegions = vm.ServerRegions.Where(r => r.IsAvailable).ToList();
+        Assert.Equal(5, availableRegions.Count);
+
+        for (int i = 0; i < 4; i++)
+        {
+            vm.ToggleRegion(availableRegions[i]);
+            Assert.True(availableRegions[i].IsBlocked);
+        }
+
+        var lastAllowed = availableRegions[4];
+        Assert.False(lastAllowed.IsBlocked);
+        Assert.False(vm.ShowRegionWarning);
+
+        vm.ToggleRegion(lastAllowed);
+
+        Assert.False(lastAllowed.IsBlocked);
+        Assert.True(vm.ShowRegionWarning);
+        Assert.Equal("At least one server region must remain allowed for Dead by Daylight.", vm.RegionWarningMessage);
+
+        vm.DismissRegionWarning();
+        Assert.False(vm.ShowRegionWarning);
+        Assert.Empty(vm.RegionWarningMessage);
+    }
+
+    [Fact]
+    public void CanApplySettings_WhenAllRegionsBlocked_ReturnsFalse()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        vm.IsGameReady = true;
+        vm.BlockAllRegions();
+
+        Assert.Equal(BlockingProfile.AllRegions, vm.SelectedProfile);
+        Assert.False(vm.CanApplySettings());
+        Assert.Equal("At least one server region must remain allowed", vm.ApplyButtonTooltip);
     }
 }
 

@@ -53,6 +53,11 @@
 
                 <!-- Left Branding Area -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <Image Source="Assets/app.png"
+                           Width="16" Height="16"
+                           Margin="0,0,8,0"
+                           VerticalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Text="GameServer Blocker"
                                FontSize="12"
                                FontWeight="SemiBold"
@@ -158,8 +163,8 @@
                 <!-- VIEW 1: GAMES DASHBOARD (with left navigation sidebar) -->
                 <Grid Visibility="{Binding IsSettingsViewActive, Converter={StaticResource InverseBoolToVisConverter}}">
                     <Grid.ColumnDefinitions>
-                        <!-- Column 0: Left Game Navigation Sidebar (180px) -->
-                        <ColumnDefinition Width="180" />
+                        <!-- Column 0: Left Game Navigation Sidebar (190px) -->
+                        <ColumnDefinition Width="190" />
                         <!-- Column 1: Main Game Content Area -->
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
@@ -579,7 +584,8 @@
                             <ItemsControl ItemsSource="{Binding ServerRegions}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Style="{StaticResource RegionRowBorderStyle}">
+                                        <Border Style="{StaticResource RegionRowBorderStyle}"
+                                                ToolTip="{Binding TooltipText}">
                                             <Border.InputBindings>
                                                 <MouseBinding Gesture="LeftClick"
                                                               Command="{Binding DataContext.ToggleRegionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -629,7 +635,7 @@
                                                            FontSize="12"
                                                            Foreground="{StaticResource SecondaryTextBrush}"
                                                            TextTrimming="CharacterEllipsis"
-                                                           ToolTip="{Binding Locations}"
+                                                           ToolTip="{Binding EffectiveLocationsTooltip}"
                                                            VerticalAlignment="Center" />
 
                                                 <!-- Status Badge -->
@@ -640,7 +646,7 @@
                                                             BorderThickness="1"
                                                             CornerRadius="4"
                                                             Padding="7,2"
-                                                            Visibility="{Binding IsBlocked, Converter={StaticResource InverseBoolToVisConverter}}">
+                                                            Visibility="{Binding ShowAllowedBadge, Converter={StaticResource BoolToVisConverter}}">
                                                         <TextBlock Text="Allowed" Foreground="#34D399" FontSize="10" FontWeight="Bold" />
                                                     </Border>
                                                     <!-- Blocked Badge -->
@@ -649,8 +655,17 @@
                                                             BorderThickness="1"
                                                             CornerRadius="4"
                                                             Padding="7,2"
-                                                            Visibility="{Binding IsBlocked, Converter={StaticResource BoolToVisConverter}}">
+                                                            Visibility="{Binding ShowBlockedBadge, Converter={StaticResource BoolToVisConverter}}">
                                                         <TextBlock Text="BLOCKED" Foreground="#F87171" FontSize="10" FontWeight="Bold" />
+                                                    </Border>
+                                                    <!-- N/A Badge -->
+                                                    <Border Background="#1A1E29"
+                                                            BorderBrush="#2D3345"
+                                                            BorderThickness="1"
+                                                            CornerRadius="4"
+                                                            Padding="7,2"
+                                                            Visibility="{Binding ShowNotAvailableBadge, Converter={StaticResource BoolToVisConverter}}">
+                                                        <TextBlock Text="N/A" Foreground="#6B7280" FontSize="10" FontWeight="Bold" />
                                                     </Border>
                                                 </Grid>
                                             </Grid>
@@ -686,6 +701,36 @@
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center"
                                        Margin="4,0,0,0" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Region Requirement Warning Banner (Bottom) -->
+                    <Border Background="{StaticResource WarningBgBrush}"
+                            BorderBrush="{StaticResource WarningBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,8"
+                            Margin="0,0,0,10"
+                            Visibility="{Binding ShowRegionWarning, Converter={StaticResource BoolToVisConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="[!] " FontSize="12" FontWeight="Bold" Foreground="{StaticResource WarningTextBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding RegionWarningMessage}"
+                                       Foreground="{StaticResource WarningTextBrush}"
+                                       FontWeight="Medium"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       Margin="4,0,8,0" />
+                            <Button Grid.Column="2"
+                                    Content="X"
+                                    Command="{Binding DismissRegionWarningCommand}"
+                                    Style="{StaticResource DismissButtonStyle}" />
                         </Grid>
                     </Border>
 

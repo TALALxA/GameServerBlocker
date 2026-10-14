@@ -64,12 +64,27 @@ public partial class MainViewModel : ObservableObject
     public string GameRunningWarningMessage =>
         $"Close {SelectedGame.DisplayName} to apply changes.";
 
+    [ObservableProperty]
+    private bool _showRegionWarning;
+
+    [ObservableProperty]
+    private string _regionWarningMessage = string.Empty;
+
+    [RelayCommand]
+    public void DismissRegionWarning()
+    {
+        ShowRegionWarning = false;
+        RegionWarningMessage = string.Empty;
+    }
+
     public string ApplyButtonTooltip =>
         IsGameRunning
             ? $"Close {SelectedGame.DisplayName} to apply changes."
             : (SelectedProfile == ActiveProfile
                 ? "Selected profile is already active"
-                : "Apply firewall rules for selected regions");
+                : (SelectedProfile == BlockingProfile.AllRegions
+                    ? "At least one server region must remain allowed"
+                    : "Apply firewall rules for selected regions"));
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
@@ -393,6 +408,7 @@ public partial class MainViewModel : ObservableObject
 
         DismissError();
         DismissStatus();
+        DismissRegionWarning();
 
         // 1. Resolve path and active firewall profile for target game first
         var targetPath = await ResolveGameExecutablePathAsync(targetGame);
@@ -468,6 +484,9 @@ public partial class MainViewModel : ObservableObject
         if (SelectedProfile != BlockingProfile.AllowAll && !IsGameReady)
             return false;
 
+        if (SelectedProfile == BlockingProfile.AllRegions)
+            return false;
+
         return true;
     }
 
@@ -489,6 +508,7 @@ public partial class MainViewModel : ObservableObject
         if (card == null || IsBusy)
             return;
 
+        DismissRegionWarning();
         SelectedProfile = card.Profile;
         SyncModeFromSelectedProfile(card.Profile);
         UpdateCardsSelectedState();
@@ -660,10 +680,18 @@ public partial class MainViewModel : ObservableObject
 
         DismissError();
         DismissStatus();
+        DismissRegionWarning();
 
         if (CheckGameRunningState())
         {
             ShowError(GameRunningWarningMessage);
+            return;
+        }
+
+        if (targetProfile == BlockingProfile.AllRegions)
+        {
+            RegionWarningMessage = $"At least one server region must remain allowed for {SelectedGame.DisplayName}.";
+            ShowRegionWarning = true;
             return;
         }
 
@@ -1023,6 +1051,13 @@ public partial class MainViewModel : ObservableObject
             }
             else if (gameId.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase))
             {
+                ServerRegions.Add(new ServerRegionItemViewModel(
+                    "MiddleEast",
+                    "Middle East",
+                    "No servers in this region",
+                    isAvailable: false,
+                    tooltipText: "Dead by Daylight doesn't have servers in this region.",
+                    onChanged: OnRegionItemChanged));
                 ServerRegions.Add(new ServerRegionItemViewModel("Asia", "Asia", "Tokyo, Seoul, Singapore, Mumbai", onChanged: OnRegionItemChanged));
                 ServerRegions.Add(new ServerRegionItemViewModel("Europe", "Europe", "Frankfurt, London, Paris, Ireland", onChanged: OnRegionItemChanged));
                 ServerRegions.Add(new ServerRegionItemViewModel("NorthAmerica", "North America", "Virginia, Ohio, Oregon, California", onChanged: OnRegionItemChanged));
@@ -1064,6 +1099,16 @@ public partial class MainViewModel : ObservableObject
 
         foreach (var region in ServerRegions)
         {
+            if (!region.IsAvailable)
+            {
+                region.IsActive = false;
+                if (updateSelection)
+                {
+                    region.IsBlocked = false;
+                }
+                continue;
+            }
+
             bool isBlocked = region.Id switch
             {
                 "MiddleEast" => meActive,
@@ -1128,8 +1173,9 @@ public partial class MainViewModel : ObservableObject
         bool oceBlocked = ServerRegions.FirstOrDefault(r => r.Id == "Oceania")?.IsBlocked ?? false;
 
         int blockedCount = (meBlocked ? 1 : 0) + (asiaBlocked ? 1 : 0) + (euBlocked ? 1 : 0) + (naBlocked ? 1 : 0) + (saBlocked ? 1 : 0) + (oceBlocked ? 1 : 0);
+        int availableCount = ServerRegions.Count(r => r.IsAvailable);
 
-        if (blockedCount == ServerRegions.Count && ServerRegions.Count > 0)
+        if (blockedCount == availableCount && availableCount > 0)
         {
             SelectedProfile = BlockingProfile.AllRegions;
         }
@@ -1178,20 +1224,21 @@ public partial class MainViewModel : ObservableObject
 
     private void UpdateSummaryTexts()
     {
-        var blocked = ServerRegions.Where(r => r.IsBlocked).Select(r => r.Name).ToList();
-        var allowed = ServerRegions.Where(r => !r.IsBlocked).Select(r => r.Name).ToList();
+        var availableRegions = ServerRegions.Where(r => r.IsAvailable).ToList();
+        var blocked = availableRegions.Where(r => r.IsBlocked).Select(r => r.Name).ToList();
+        var allowed = availableRegions.Where(r => !r.IsBlocked).Select(r => r.Name).ToList();
 
         BlockedRegionsSummaryText = blocked.Count switch
         {
             0 => "Blocked: None",
-            _ when ServerRegions.Count > 0 && blocked.Count == ServerRegions.Count => "Blocked: All regions",
+            _ when availableRegions.Count > 0 && blocked.Count == availableRegions.Count => "Blocked: All regions",
             _ => $"Blocked: {string.Join(", ", blocked)}"
         };
 
         MatchmakingSummaryText = allowed.Count switch
         {
             0 => "Matchmaking on: No servers (all blocked)",
-            _ when ServerRegions.Count > 0 && allowed.Count == ServerRegions.Count => "Matchmaking on: All servers",
+            _ when availableRegions.Count > 0 && allowed.Count == availableRegions.Count => "Matchmaking on: All servers",
             _ => $"Matchmaking on: {string.Join(", ", allowed)}"
         };
     }
@@ -1199,7 +1246,21 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void ToggleRegion(ServerRegionItemViewModel? region)
     {
-        if (region == null || IsBusy) return;
+        if (region == null || !region.IsAvailable || IsBusy) return;
+
+        // Prevent blocking all available server regions (at least one must remain allowed)
+        if (!region.IsBlocked)
+        {
+            var allowedCount = ServerRegions.Count(r => r.IsAvailable && !r.IsBlocked);
+            if (allowedCount <= 1)
+            {
+                RegionWarningMessage = $"At least one server region must remain allowed for {SelectedGame.DisplayName}.";
+                ShowRegionWarning = true;
+                return;
+            }
+        }
+
+        DismissRegionWarning();
         region.IsBlocked = !region.IsBlocked;
     }
 
@@ -1207,6 +1268,7 @@ public partial class MainViewModel : ObservableObject
     public void AllowAllRegions()
     {
         if (IsBusy) return;
+        DismissRegionWarning();
         _isSyncingProfile = true;
         try
         {
@@ -1231,7 +1293,10 @@ public partial class MainViewModel : ObservableObject
         {
             foreach (var region in ServerRegions)
             {
-                region.IsBlocked = true;
+                if (region.IsAvailable)
+                {
+                    region.IsBlocked = true;
+                }
             }
         }
         finally

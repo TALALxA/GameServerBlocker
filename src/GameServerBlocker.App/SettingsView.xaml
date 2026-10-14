@@ -142,31 +142,50 @@
                         BorderThickness="1"
                         CornerRadius="8"
                         Padding="18,16">
-                    <StackPanel>
-                        <TextBlock Text="About"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource PrimaryTextBrush}"
-                                   Margin="0,0,0,10" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="About"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                       Margin="0,0,0,10" />
 
-                        <Grid Margin="0,2,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="140" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Application:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
-                            <TextBlock Grid.Column="1" Text="GameServer Blocker v1.0.0" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
-                        </Grid>
+                            <Grid Margin="0,2,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Application:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
+                                <TextBlock Grid.Column="1" Text="GameServer Blocker v1.0.0" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
+                            </Grid>
 
-                        <Grid Margin="0,2,0,2">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="140" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Developer:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
-                            <TextBlock Grid.Column="1" Text="TALAL" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
-                        </Grid>
-                    </StackPanel>
+                            <Grid Margin="0,2,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Developer:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" />
+                                <TextBlock Grid.Column="1" Text="TALAL" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" FontSize="12" />
+                            </Grid>
+                        </StackPanel>
+                        <!-- App Logo Display -->
+                        <Border Grid.Column="1"
+                                Width="54" Height="54"
+                                Background="#141824"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                VerticalAlignment="Center"
+                                Margin="16,0,0,0">
+                            <Image Source="Assets/app.png"
+                                   Width="42" Height="42"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                        </Border>
+                    </Grid>
                 </Border>
             </StackPanel>
         </ScrollViewer>
