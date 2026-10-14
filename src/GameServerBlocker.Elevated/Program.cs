@@ -47,6 +47,26 @@ public static class Program
             return 0;
         }
 
+        if (args.Length > 0 && args[0].Equals("--clear-all", StringComparison.OrdinalIgnoreCase))
+        {
+            var adapter = serviceProvider.GetRequiredService<IFirewallPolicyAdapter>();
+            var engine = new FirewallTransactionEngine(adapter, serviceProvider.GetService<ILogger<FirewallTransactionEngine>>());
+            var result = engine.ClearAllRules();
+            logger.LogInformation("Clear-all executed directly. Success={Success}, Deleted={Deleted}", result.Success, result.RulesDeleted);
+            Console.WriteLine($"CLEARED:{result.RulesDeleted}");
+            return result.Success ? 0 : 1;
+        }
+
+        if (args.Length > 0 && args[0].Equals("--reconcile", StringComparison.OrdinalIgnoreCase))
+        {
+            var adapter = serviceProvider.GetRequiredService<IFirewallPolicyAdapter>();
+            var engine = new FirewallTransactionEngine(adapter, serviceProvider.GetService<ILogger<FirewallTransactionEngine>>());
+            engine.ReconcileStartupState();
+            logger.LogInformation("Reconcile executed directly.");
+            Console.WriteLine("RECONCILED");
+            return 0;
+        }
+
         // 4. Run Named Pipe IPC Server with ACL allowing unelevated client access
         logger.LogInformation("Awaiting IPC connection on pipe {Pipe}...", ElevatedWorkerClient.PipeName);
 
