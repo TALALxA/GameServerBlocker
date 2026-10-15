@@ -55,10 +55,6 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 
 [Code]
 const
-  WS_CHILD = $40000000;
-  WS_VISIBLE = $10000000;
-  SS_ICON = $00000003;
-  STM_SETICON = $0170;
   WM_SETICON = $0080;
 
 function ExtractIconEx(lpszFile: String; nIconIndex: Integer; out phiconLarge: LongWord; out phiconSmall: LongWord; nIcons: Cardinal): Cardinal;
@@ -66,9 +62,6 @@ external 'ExtractIconExW@shell32.dll stdcall';
 
 function SendMessage(hWnd: HWND; Msg: UINT; wParam: LongWord; lParam: LongWord): LongWord;
 external 'SendMessageW@user32.dll stdcall';
-
-function CreateWindowEx(dwExStyle: DWORD; lpClassName, lpWindowName: String; dwStyle: DWORD; X, Y, nWidth, nHeight: Integer; hWndParent: HWND; hMenu: LongWord; hInstance: LongWord; lpParam: LongWord): HWND;
-external 'CreateWindowExW@user32.dll stdcall';
 
 function DestroyIcon(hIcon: LongWord): Boolean;
 external 'DestroyIcon@user32.dll stdcall';
@@ -119,17 +112,16 @@ var
   BtnWidth: Integer;
   AppDir, ExePath, IcoPath: String;
   hLarge, hSmall: LongWord;
-  hIconStatic: HWND;
   TextLeft, TextWidth: Integer;
 begin
   Result := False;
 
-  Form := CreateCustomForm(ScaleX(620), ScaleY(235), False, True);
+  Form := CreateCustomForm(ScaleX(500), ScaleY(205), False, True);
   try
     Form.Caption := 'GameServer Blocker - Uninstall Options';
     Form.Position := poScreenCenter;
 
-    // Load and apply application icon
+    // Load and apply application icon to title bar
     AppDir := ExpandConstant('{app}');
     ExePath := AppDir + '\{#MyAppExeName}';
     IcoPath := AppDir + '\app.ico';
@@ -157,24 +149,13 @@ begin
     if hLarge <> 0 then
       SendMessage(Form.Handle, WM_SETICON, 1, hLarge);
 
-    // Display 32x32 icon inside dialog if extracted
-    if hLarge <> 0 then
-    begin
-      TextLeft := ScaleX(68);
-      hIconStatic := CreateWindowEx(0, 'STATIC', '', WS_CHILD or WS_VISIBLE or SS_ICON, ScaleX(20), ScaleY(18), ScaleX(32), ScaleY(32), Form.Handle, 0, 0, 0);
-      SendMessage(hIconStatic, STM_SETICON, hLarge, 0);
-    end
-    else
-    begin
-      TextLeft := ScaleX(20);
-    end;
-
-    TextWidth := Form.ClientWidth - TextLeft - ScaleX(20);
+    TextLeft := ScaleX(22);
+    TextWidth := Form.ClientWidth - TextLeft - ScaleX(22);
 
     LblTitle := TNewStaticText.Create(Form);
     LblTitle.Parent := Form;
     LblTitle.Left := TextLeft;
-    LblTitle.Top := ScaleY(16);
+    LblTitle.Top := ScaleY(18);
     LblTitle.Width := TextWidth;
     LblTitle.Caption := 'GameServer Blocker Uninstall Options';
     LblTitle.Font.Style := [fsBold];
@@ -183,7 +164,7 @@ begin
     LblPrompt := TNewStaticText.Create(Form);
     LblPrompt.Parent := Form;
     LblPrompt.Left := TextLeft;
-    LblPrompt.Top := ScaleY(40);
+    LblPrompt.Top := ScaleY(44);
     LblPrompt.Width := TextWidth;
     LblPrompt.Caption := 'Select additional cleanup options before removing the application:';
 
@@ -198,7 +179,7 @@ begin
     CbUserData := TNewCheckBox.Create(Form);
     CbUserData.Parent := Form;
     CbUserData.Left := TextLeft;
-    CbUserData.Top := ScaleY(106);
+    CbUserData.Top := ScaleY(104);
     CbUserData.Width := TextWidth;
     CbUserData.Caption := 'Delete application logs and saved settings (%LOCALAPPDATA%\GameServerBlocker)';
     CbUserData.Checked := True;
@@ -221,13 +202,13 @@ begin
     BtnOk.Width := BtnWidth;
     BtnCancel.Width := BtnWidth;
 
-    BtnOk.Left := Form.ClientWidth - ScaleX(BtnWidth + 10 + BtnWidth + 20);
-    BtnOk.Top := Form.ClientHeight - ScaleY(26 + 16);
-    BtnOk.Height := ScaleY(26);
-
-    BtnCancel.Left := Form.ClientWidth - ScaleX(BtnWidth + 20);
-    BtnCancel.Top := Form.ClientHeight - ScaleY(26 + 16);
+    BtnCancel.Left := Form.ClientWidth - BtnWidth - ScaleX(22);
+    BtnCancel.Top := Form.ClientHeight - ScaleY(26 + 18);
     BtnCancel.Height := ScaleY(26);
+
+    BtnOk.Left := BtnCancel.Left - BtnWidth - ScaleX(10);
+    BtnOk.Top := Form.ClientHeight - ScaleY(26 + 18);
+    BtnOk.Height := ScaleY(26);
 
     if Form.ShowModal = mrOk then
     begin
