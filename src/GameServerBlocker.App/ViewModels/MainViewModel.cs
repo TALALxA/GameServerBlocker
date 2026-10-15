@@ -25,8 +25,13 @@ public partial class MainViewModel : ObservableObject
     private readonly IFileDialogService _fileDialogService;
     private readonly IDiagnosticsDialogService? _diagnosticsDialogService;
     private readonly IGameProcessDetector? _processDetector;
+    private readonly IRegionPingService? _regionPingService;
     private readonly ILogger<MainViewModel>? _logger;
     private readonly System.Windows.Threading.DispatcherTimer? _processPollingTimer;
+    private CancellationTokenSource? _pingCts;
+
+    [ObservableProperty]
+    private bool _isPingingAny;
 
     public ObservableCollection<ProfileCardViewModel> ProfileCards { get; }
 
@@ -281,7 +286,8 @@ public partial class MainViewModel : ObservableObject
         IDiagnosticsDialogService? diagnosticsDialogService = null,
         DiagnosticsViewModel? diagnosticsViewModel = null,
         IGameProcessDetector? processDetector = null,
-        ILogger<MainViewModel>? logger = null)
+        ILogger<MainViewModel>? logger = null,
+        IRegionPingService? regionPingService = null)
     {
         _firewallService = firewallService;
         _gameRegistry = gameRegistry;
@@ -291,6 +297,7 @@ public partial class MainViewModel : ObservableObject
         Diagnostics = diagnosticsViewModel;
         _processDetector = processDetector;
         _logger = logger;
+        _regionPingService = regionPingService;
 
         _selectedGame = _gameRegistry.DefaultGame;
         _selectedGameId = _selectedGame.Id;
@@ -1082,6 +1089,70 @@ public partial class MainViewModel : ObservableObject
         }
 
         SyncRegionsFromProfile(ActiveProfile, updateSelection: true);
+        if (_regionPingService != null)
+        {
+            _ = RefreshPingsAsync();
+        }
+    }
+
+    /// <summary>
+    /// Measures and updates real-time ping latency for all available server regions.
+    /// </summary>
+    [RelayCommand]
+    public async Task RefreshPingsAsync()
+    {
+        if (_regionPingService == null || ServerRegions.Count == 0) return;
+
+        _pingCts?.Cancel();
+        _pingCts?.Dispose();
+        _pingCts = new CancellationTokenSource();
+        var token = _pingCts.Token;
+
+        IsPingingAny = true;
+        foreach (var region in ServerRegions)
+        {
+            if (region.IsAvailable)
+            {
+                region.IsPinging = true;
+            }
+        }
+
+        try
+        {
+            var availableRegionIds = ServerRegions.Where(r => r.IsAvailable).Select(r => r.Id).ToList();
+            var results = await _regionPingService.MeasureAllPingsAsync(SelectedGameId, availableRegionIds, token);
+
+            if (!token.IsCancellationRequested)
+            {
+                foreach (var region in ServerRegions)
+                {
+                    if (results.TryGetValue(region.Id, out var latency))
+                    {
+                        region.PingMs = latency;
+                    }
+                    region.IsPinging = false;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelled due to game switch or newer ping request
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Failed to refresh region pings for game {GameId}", SelectedGameId);
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                foreach (var region in ServerRegions)
+                {
+                    region.IsPinging = false;
+                }
+                IsPingingAny = false;
+            }
+        }
     }
 
     public void SyncRegionsFromProfile(BlockingProfile profile, bool updateSelection = true)
