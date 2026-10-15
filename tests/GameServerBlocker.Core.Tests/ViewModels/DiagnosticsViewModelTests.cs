@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Logging;
 using GameServerBlocker.App.ViewModels;
 using GameServerBlocker.Core.Interfaces;
 using GameServerBlocker.Core.Models;
@@ -151,6 +152,37 @@ public class DiagnosticsViewModelTests
         Assert.Equal("Not fetched yet", vm.CloudSyncToken);
         Assert.Equal(0, vm.CloudTotalPrefixes);
         Assert.Empty(vm.Installations);
+    }
+
+    private class TestLogger<T> : ILogger<T>
+    {
+        public List<string> Messages { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            Messages.Add(formatter(state, exception));
+        }
+    }
+
+    [Fact]
+    public void ChangingTrayAndStartMinimizedToggles_LogsPlainMessages()
+    {
+        var logger = new TestLogger<DiagnosticsViewModel>();
+        var settings = new FakeSettingsService();
+        var vm = new DiagnosticsViewModel(
+            new FakeFirewallService(), new FakeCloudDataService(), new FakeOverwatchLocator(), null, null, settings, logger);
+
+        vm.MinimizeToTrayOnClose = false;
+        vm.StartMinimized = false;
+        vm.MinimizeToTrayOnClose = true;
+
+        Assert.Equal(
+            new[] { "Minimize to tray turned off.", "Start minimized turned off.", "Minimize to tray turned on." },
+            logger.Messages);
+        Assert.True(settings.Current.MinimizeToTrayOnClose);
+        Assert.False(settings.Current.StartMinimized);
     }
 
     private class FakeServerDataSource : IServerDataSource

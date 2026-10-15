@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Logging;
 using GameServerBlocker.App.Services;
 using GameServerBlocker.App.ViewModels;
 using GameServerBlocker.Core.Interfaces;
@@ -156,7 +157,8 @@ public class MainViewModelTests
 
     private (MainViewModel Vm, FakeFirewallService Firewall, FakeOverwatchLocator Locator, FakeCloudDataService Cloud, FakeSettingsService Settings, FakeFileDialogService Dialog) CreateSut(
         FakeDiagnosticsDialogService? diagnostics = null,
-        FakeGameProcessDetector? processDetector = null)
+        FakeGameProcessDetector? processDetector = null,
+        ILogger<MainViewModel>? logger = null)
     {
         var firewall = new FakeFirewallService();
         var locator = new FakeOverwatchLocator();
@@ -172,8 +174,46 @@ public class MainViewModelTests
         var registry = new GameServerBlocker.Infrastructure.Services.GameRegistry(cloud, locator, deadlockData, deadlockLocator, dbdData, dbdLocator);
 
         var diagVm = new DiagnosticsViewModel(firewall, cloud, locator, registry, null, settings);
-        var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics, diagVm, processDetector);
+        var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics, diagVm, processDetector, logger);
         return (vm, firewall, locator, cloud, settings, dialog);
+    }
+
+    [Fact]
+    public async Task SelectGameAsync_SwitchingGame_LogsPlainSwitchMessageOnce()
+    {
+        var logger = new TestLogger<MainViewModel>();
+        var (vm, _, _, _, _, _) = CreateSut(logger: logger);
+        await vm.InitializeAsync();
+
+        await vm.SelectGameAsync("deadlock");
+        await vm.SelectGameAsync("deadlock");
+
+        Assert.Single(logger.Messages, m => m == "Switched to Deadlock.");
+        Assert.DoesNotContain(logger.Messages, m => m.Contains("Settings updated"));
+    }
+
+    [Fact]
+    public async Task BrowseGameExecutableAsync_ValidPath_LogsGameLocationChange()
+    {
+        var logger = new TestLogger<MainViewModel>();
+        var (vm, _, _, _, _, dialog) = CreateSut(logger: logger);
+        dialog.PathToReturn = @"C:\Games\Overwatch\_retail_\Overwatch.exe";
+
+        await vm.BrowseGameExecutableAsync();
+
+        Assert.Contains(logger.Messages, m => m == @"Game location for Overwatch 2 set to C:\Games\Overwatch\_retail_\Overwatch.exe.");
+    }
+
+    private class TestLogger<T> : ILogger<T>
+    {
+        public List<string> Messages { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            Messages.Add(formatter(state, exception));
+        }
     }
 
     [Fact]

@@ -85,7 +85,7 @@ public sealed class JsonSettingsService : ISettingsService
             await File.WriteAllTextAsync(_settingsFilePath, json, cancellationToken);
 
             _currentSettings = settings;
-            _logger?.LogInformation("Settings saved.");
+            _logger?.LogDebug("Settings saved.");
         }
         finally
         {
@@ -109,7 +109,7 @@ public sealed class JsonSettingsService : ISettingsService
             await File.WriteAllTextAsync(_settingsFilePath, json, cancellationToken);
 
             _currentSettings = updated;
-            _logger?.LogInformation("Settings updated.");
+            _logger?.LogDebug("Settings updated.");
             return _currentSettings;
         }
         finally

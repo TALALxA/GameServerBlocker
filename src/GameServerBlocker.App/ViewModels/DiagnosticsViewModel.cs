@@ -225,6 +225,7 @@ public partial class DiagnosticsViewModel : ObservableObject
         if (_settingsService != null)
         {
             await _settingsService.UpdateAsync(s => s with { MinimizeToTrayOnClose = value });
+            _logger?.LogInformation("Minimize to tray turned {State}.", value ? "on" : "off");
         }
     }
 
@@ -238,6 +239,7 @@ public partial class DiagnosticsViewModel : ObservableObject
         if (_settingsService != null)
         {
             await _settingsService.UpdateAsync(s => s with { StartMinimized = value });
+            _logger?.LogInformation("Start minimized turned {State}.", value ? "on" : "off");
         }
     }
 

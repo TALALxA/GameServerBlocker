@@ -443,6 +443,7 @@ public partial class MainViewModel : ObservableObject
         ApplySettingsCommand.NotifyCanExecuteChanged();
 
         await _settingsService.UpdateAsync(s => s with { SelectedGameId = targetGame.Id });
+        _logger?.LogInformation("Switched to {Game}.", targetGame.DisplayName);
 
         if (IsSettingsViewActive && Diagnostics != null)
         {
@@ -807,6 +808,7 @@ public partial class MainViewModel : ObservableObject
             DismissError();
 
             await _settingsService.UpdateAsync(s => s.WithGameSettings(SelectedGame.Id, gs => gs with { CustomExecutablePath = selected }));
+            _logger?.LogInformation("Game location for {Game} set to {Path}.", SelectedGame.DisplayName, selected);
             ApplySettingsCommand.NotifyCanExecuteChanged();
             await RefreshActiveProfileAsync();
         }

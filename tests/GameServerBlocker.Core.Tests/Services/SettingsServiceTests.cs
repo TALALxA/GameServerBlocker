@@ -125,15 +125,31 @@ public class SettingsServiceTests : IDisposable
         Assert.Single(defaultsLogs);
     }
 
+    [Fact]
+    public async Task SaveAsync_AndUpdateAsync_DoNotLogAtInformationLevel()
+    {
+        var testLogger = new TestLogger<JsonSettingsService>();
+        var service = new JsonSettingsService(_settingsFile, testLogger);
+
+        await service.SaveAsync(new AppSettings());
+        await service.UpdateAsync(s => s with { Theme = "Dark" });
+
+        Assert.DoesNotContain(testLogger.Entries, e => e.Level >= LogLevel.Information);
+        Assert.Contains(testLogger.Entries, e => e.Level == LogLevel.Debug && e.Message == "Settings updated.");
+    }
+
     private class TestLogger<T> : ILogger<T>
     {
         public List<string> Messages { get; } = new();
+        public List<(LogLevel Level, string Message)> Entries { get; } = new();
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            Messages.Add(formatter(state, exception));
+            var message = formatter(state, exception);
+            Messages.Add(message);
+            Entries.Add((logLevel, message));
         }
     }
 
