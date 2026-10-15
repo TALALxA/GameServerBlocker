@@ -215,7 +215,7 @@ public class DiagnosticsViewModelTests
             await vm.CopyLogsAsync();
 
             Assert.Equal("[INFO] Application started.\n[INFO] Switched to Deadlock.", clipboard.CopiedText);
-            Assert.Equal("Copy Logs", vm.CopyLogsButtonText);
+            Assert.Equal("Copy", vm.CopyLogsButtonText);
         }
         finally
         {
@@ -246,7 +246,7 @@ public class DiagnosticsViewModelTests
             await vm.CopyLogsAsync();
 
             Assert.Null(clipboard.CopiedText);
-            Assert.Equal("Copy Logs", vm.CopyLogsButtonText);
+            Assert.Equal("Copy", vm.CopyLogsButtonText);
         }
         finally
         {

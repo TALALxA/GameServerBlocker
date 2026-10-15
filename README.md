@@ -16,14 +16,7 @@ By dynamically managing Windows Firewall rules at the game binary level, GameSer
 
 ## Key Features
 
-- **Matchmaking Guidance:** Directs your matchmaking to your preferred regions by cleanly blocking undesirable or high-ping regional clusters.
-- **Real-Time Region Ping Probing:** Dual-probe engine (ICMP Echo + TCP handshake fallback) displays live round-trip latency (ms) for every server region.
-- **5-Tier Gamer Quality Scale:**
-  - `0 - 49 ms`: **Lime** (Pristine / local fiber connection)
-  - `50 - 99 ms`: **Dark Green** (Solid competitive ping)
-  - `100 - 149 ms`: **Yellow** (Playable with noticeable delay)
-  - `150 - 199 ms`: **Light Red** (High cross-continental latency)
-  - `200+ ms`: **Dark Red** (Severe latency / unplayable)
+- **Matchmaking Guidance:** Directs your matchmaking to your preferred regions by cleanly blocking undesirable or distant regional clusters.
 - **Automatic Game Detection:** Scans default directories, Windows Registry, Steam library folders, and running processes to auto-locate game binaries.
 - **Unelevated Client Security:** The main graphical interface runs with standard user privileges (`asInvoker`). Elevated firewall privileges are only requested on-demand via a secure local IPC worker when applying changes.
 - **Zero Impact on Non-Game Traffic:** Rules target specific game executables only. Authentication servers, friends lists, chat, and system web traffic are never blocked.

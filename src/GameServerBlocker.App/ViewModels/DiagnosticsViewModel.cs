@@ -97,7 +97,7 @@ public partial class DiagnosticsViewModel : ObservableObject
     private string _logsDirectory = string.Empty;
 
     [ObservableProperty]
-    private string _copyLogsButtonText = "Copy Logs";
+    private string _copyLogsButtonText = "Copy";
 
     [ObservableProperty]
     private bool _startWithWindows;
@@ -613,7 +613,7 @@ public partial class DiagnosticsViewModel : ObservableObject
             {
                 CopyLogsButtonText = "No Logs";
                 await Task.Delay(2000);
-                CopyLogsButtonText = "Copy Logs";
+                CopyLogsButtonText = "Copy";
                 return;
             }
 
@@ -626,7 +626,7 @@ public partial class DiagnosticsViewModel : ObservableObject
             {
                 CopyLogsButtonText = "No Logs";
                 await Task.Delay(2000);
-                CopyLogsButtonText = "Copy Logs";
+                CopyLogsButtonText = "Copy";
                 return;
             }
 
@@ -655,14 +655,14 @@ public partial class DiagnosticsViewModel : ObservableObject
             }
 
             await Task.Delay(2000);
-            CopyLogsButtonText = "Copy Logs";
+            CopyLogsButtonText = "Copy";
         }
         catch (Exception ex)
         {
             _logger?.LogWarning(ex, "Could not copy application logs to clipboard.");
             CopyLogsButtonText = "Failed";
             await Task.Delay(2000);
-            CopyLogsButtonText = "Copy Logs";
+            CopyLogsButtonText = "Copy";
         }
     }
 

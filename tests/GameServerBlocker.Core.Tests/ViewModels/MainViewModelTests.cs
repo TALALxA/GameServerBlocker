@@ -155,37 +155,10 @@ public class MainViewModelTests
         }
     }
 
-    private sealed class FakeRegionPingService : IRegionPingService
-    {
-        public Dictionary<string, int?> Latencies { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public int MeasureAllCount { get; private set; }
-
-        public Task<int?> MeasurePingAsync(string gameId, string regionId, CancellationToken cancellationToken = default)
-        {
-            Latencies.TryGetValue(regionId, out var val);
-            return Task.FromResult(val);
-        }
-
-        public Task<IReadOnlyDictionary<string, int?>> MeasureAllPingsAsync(
-            string gameId,
-            IEnumerable<string> regionIds,
-            CancellationToken cancellationToken = default)
-        {
-            MeasureAllCount++;
-            var dict = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
-            foreach (var r in regionIds)
-            {
-                dict[r] = Latencies.TryGetValue(r, out var val) ? val : null;
-            }
-            return Task.FromResult<IReadOnlyDictionary<string, int?>>(dict);
-        }
-    }
-
     private (MainViewModel Vm, FakeFirewallService Firewall, FakeOverwatchLocator Locator, FakeCloudDataService Cloud, FakeSettingsService Settings, FakeFileDialogService Dialog) CreateSut(
         FakeDiagnosticsDialogService? diagnostics = null,
         FakeGameProcessDetector? processDetector = null,
-        ILogger<MainViewModel>? logger = null,
-        IRegionPingService? regionPingService = null)
+        ILogger<MainViewModel>? logger = null)
     {
         var firewall = new FakeFirewallService();
         var locator = new FakeOverwatchLocator();
@@ -201,7 +174,7 @@ public class MainViewModelTests
         var registry = new GameServerBlocker.Infrastructure.Services.GameRegistry(cloud, locator, deadlockData, deadlockLocator, dbdData, dbdLocator);
 
         var diagVm = new DiagnosticsViewModel(firewall, cloud, locator, registry, null, settings);
-        var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics, diagVm, processDetector, logger, regionPingService);
+        var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics, diagVm, processDetector, logger);
         return (vm, firewall, locator, cloud, settings, dialog);
     }
 
@@ -1287,46 +1260,5 @@ public class MainViewModelTests
         Assert.Equal("Block ME, Asia", ruleNamePart);
     }
 
-    [Fact]
-    public async Task RefreshPingsAsync_UpdatesPingMsOnAllRegions()
-    {
-        var pingService = new FakeRegionPingService();
-        pingService.Latencies["MiddleEast"] = 18;
-        pingService.Latencies["Europe"] = 80;
-        pingService.Latencies["Asia"] = 140;
-
-        var (vm, _, _, _, _, _) = CreateSut(regionPingService: pingService);
-
-        await vm.RefreshPingsAsync();
-
-        var me = vm.ServerRegions.FirstOrDefault(r => r.Id == "MiddleEast");
-        var eu = vm.ServerRegions.FirstOrDefault(r => r.Id == "Europe");
-        var asia = vm.ServerRegions.FirstOrDefault(r => r.Id == "Asia");
-
-        Assert.NotNull(me);
-        Assert.NotNull(eu);
-        Assert.NotNull(asia);
-
-        Assert.Equal(18, me.PingMs);
-        Assert.Equal("18 ms", me.PingDisplay);
-
-        Assert.Equal(80, eu.PingMs);
-        Assert.Equal("80 ms", eu.PingDisplay);
-
-        Assert.Equal(140, asia.PingMs);
-        Assert.Equal("140 ms", asia.PingDisplay);
-
-        Assert.False(vm.IsPingingAny);
-    }
-
-    [Fact]
-    public async Task RefreshPingsAsync_WhenServiceNull_DoesNotThrow()
-    {
-        var (vm, _, _, _, _, _) = CreateSut(regionPingService: null);
-
-        var ex = await Record.ExceptionAsync(() => vm.RefreshPingsAsync());
-        Assert.Null(ex);
-        Assert.False(vm.IsPingingAny);
-    }
 }
 

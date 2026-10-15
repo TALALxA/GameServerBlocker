@@ -53,9 +53,6 @@ public static class DependencyInjection
         // Running game process monitor
         services.AddSingleton<IGameProcessDetector, SystemGameProcessDetector>();
 
-        // Region ping service
-        services.AddSingleton<IRegionPingService, RegionPingService>();
-
         return services;
     }
 }

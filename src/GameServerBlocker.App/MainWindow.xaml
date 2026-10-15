@@ -535,50 +535,8 @@
                     </Border>
                 </StackPanel>
 
-                <!-- SECTION HEADER & MATCHMAKING TIP BANNER -->
+                <!-- SECTION HEADER & MATCHMAKING TIP SUB-TEXT -->
                 <StackPanel Grid.Row="2" Margin="0,0,0,10">
-                    <!-- Matchmaking Guidance Tip Banner -->
-                    <Border Background="#121826"
-                            BorderBrush="#1E293B"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="12,8"
-                            Margin="0,0,0,10">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <!-- Tip Icon -->
-                            <Border Grid.Column="0"
-                                    Width="18" Height="18"
-                                    CornerRadius="9"
-                                    Background="#1E2E4A"
-                                    BorderBrush="#2563EB"
-                                    BorderThickness="1"
-                                    Margin="0,0,10,0"
-                                    VerticalAlignment="Center">
-                                <TextBlock Text="i"
-                                           FontSize="11"
-                                           FontWeight="Bold"
-                                           Foreground="#60A5FA"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"
-                                           Margin="0,-1,0,0" />
-                            </Border>
-
-                            <!-- Tip Text -->
-                            <TextBlock Grid.Column="1"
-                                       Text="Tip: Blocking your lowest ping region automatically directs matchmaking to the next best ping region."
-                                       FontSize="12"
-                                       Foreground="{StaticResource SecondaryTextBrush}"
-                                       VerticalAlignment="Center"
-                                       TextWrapping="Wrap" />
-                        </Grid>
-                    </Border>
-
-                    <!-- Section Header Title -->
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="Server Regions"
                                    Foreground="{StaticResource PrimaryTextBrush}"
@@ -589,6 +547,13 @@
                                    FontSize="12"
                                    Margin="8,2,0,0" />
                     </StackPanel>
+
+                    <!-- Tip Sub-text (No icon, no 'Tip:' prefix, smaller text, tip accent color) -->
+                    <TextBlock Text="Blocking your lowest ping region automatically directs matchmaking to the next best ping region."
+                               FontSize="11"
+                               Foreground="#60A5FA"
+                               Margin="0,4,0,0"
+                               TextWrapping="Wrap" />
                 </StackPanel>
 
                 <!-- MODERN REGION LISTVIEW CONTAINER -->
@@ -613,26 +578,13 @@
                             <Grid VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="34" />
-                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="130" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="74" />
                                     <ColumnDefinition Width="80" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="1" Text="REGION" FontSize="10" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" />
                                 <TextBlock Grid.Column="2" Text="LOCATIONS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" />
-                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="PING" FontSize="10" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" />
-                                    <Button Command="{Binding RefreshPingsCommand}"
-                                            ToolTip="Refresh ping latency"
-                                            Style="{StaticResource PingRefreshButtonStyle}"
-                                            Margin="5,0,0,0"
-                                            VerticalAlignment="Center">
-                                        <Path Data="M 6.5,1 A 5.5,5.5 0 1,0 12,6.5 H 10 A 3.5,3.5 0 1,1 6.5,3 L 8,4.5 H 4 V 0.5 L 5.5,2 Z"
-                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                              Width="8.5" Height="8.5" Stretch="Uniform" />
-                                    </Button>
-                                </StackPanel>
-                                <TextBlock Grid.Column="4" Text="STATUS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="3" Text="STATUS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Right" />
                             </Grid>
                         </Border>
 
@@ -651,9 +603,8 @@
                                             <Grid VerticalAlignment="Center">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="34" />
-                                                    <ColumnDefinition Width="120" />
+                                                    <ColumnDefinition Width="130" />
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="74" />
                                                     <ColumnDefinition Width="80" />
                                                 </Grid.ColumnDefinitions>
 
@@ -696,16 +647,8 @@
                                                            ToolTip="{Binding EffectiveLocationsTooltip}"
                                                            VerticalAlignment="Center" />
 
-                                                <!-- Ping Latency -->
-                                                <TextBlock Grid.Column="3"
-                                                           Text="{Binding PingDisplay}"
-                                                           FontSize="12"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{Binding PingForegroundBrush}"
-                                                           VerticalAlignment="Center" />
-
                                                 <!-- Status Badge -->
-                                                <Grid Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <Grid Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
                                                     <!-- Allowed Badge -->
                                                     <Border Background="#10251B"
                                                             BorderBrush="#10B981"
