@@ -6,6 +6,7 @@ namespace GameServerBlocker.Infrastructure.Logging;
 
 /// <summary>
 /// Thread-safe, lightweight file logger provider writing structured logs to disk.
+/// Enforces a strict 3-day retention, 3-file maximum, and 5MB storage ceiling.
 /// </summary>
 public sealed class FileLoggerProvider : ILoggerProvider
 {
@@ -14,10 +15,12 @@ public sealed class FileLoggerProvider : ILoggerProvider
     private readonly Thread _workerThread;
     private readonly CancellationTokenSource _cts = new();
     private readonly ConcurrentDictionary<string, FileLogger> _loggers = new();
+    private string _currentDate = DateTimeOffset.Now.ToString("yyyy-MM-dd");
     private bool _disposed;
 
-    public const int DefaultMaxRetentionDays = 7;
-    public const long DefaultMaxDirectorySizeBytes = 10 * 1024 * 1024; // 10 MB
+    public const int DefaultMaxRetentionDays = 3;
+    public const int DefaultMaxLogFiles = 3;
+    public const long DefaultMaxDirectorySizeBytes = 5 * 1024 * 1024; // 5 MB
     public const long DefaultMaxFileSizeBytes = 5 * 1024 * 1024;      // 5 MB
 
     public FileLoggerProvider(string? logDirectory = null)
@@ -39,10 +42,13 @@ public sealed class FileLoggerProvider : ILoggerProvider
     }
 
     /// <summary>
-    /// Enforces log retention and disk quota policies.
-    /// Deletes logs older than maxRetentionDays, and purges oldest logs if total size exceeds maxDirectorySizeBytes.
+    /// Enforces log retention, max file count, and disk quota policies.
+    /// Deletes logs older than maxRetentionDays, caps total files to maxFiles, and purges oldest logs if total size exceeds maxDirectorySizeBytes.
     /// </summary>
-    public void CleanupOldLogs(int maxRetentionDays = DefaultMaxRetentionDays, long maxDirectorySizeBytes = DefaultMaxDirectorySizeBytes)
+    public void CleanupOldLogs(
+        int maxRetentionDays = DefaultMaxRetentionDays,
+        int maxFiles = DefaultMaxLogFiles,
+        long maxDirectorySizeBytes = DefaultMaxDirectorySizeBytes)
     {
         try
         {
@@ -70,7 +76,22 @@ public sealed class FileLoggerProvider : ILoggerProvider
                 }
             }
 
-            // 2. Enforce total directory size limit (purge oldest first)
+            // 2. Enforce maximum log file count (keep newest maxFiles, delete older)
+            if (remainingFiles.Count > maxFiles)
+            {
+                var filesToPurge = remainingFiles.Skip(maxFiles).ToList();
+                foreach (var file in filesToPurge)
+                {
+                    try
+                    {
+                        file.Delete();
+                        remainingFiles.Remove(file);
+                    }
+                    catch { }
+                }
+            }
+
+            // 3. Enforce total directory size limit (purge oldest first)
             long totalSize = remainingFiles.Sum(f => f.Length);
             if (totalSize > maxDirectorySizeBytes)
             {
@@ -127,7 +148,9 @@ public sealed class FileLoggerProvider : ILoggerProvider
         {
             try
             {
-                if (_logQueue.TryTake(out var message, 200, _cts.Token))
+                CheckDayRollover();
+
+                if (_logQueue.TryTake(out var message, 1000, _cts.Token))
                 {
                     WriteToFile(message);
                 }
@@ -156,11 +179,23 @@ public sealed class FileLoggerProvider : ILoggerProvider
         }
     }
 
+    internal void CheckDayRollover()
+    {
+        var today = DateTimeOffset.Now.ToString("yyyy-MM-dd");
+        if (today != _currentDate)
+        {
+            _currentDate = today;
+            CleanupOldLogs();
+        }
+    }
+
     private void WriteToFile(string message)
     {
         try
         {
-            var date = DateTimeOffset.Now.ToString("yyyy-MM-dd");
+            CheckDayRollover();
+
+            var date = _currentDate;
             var filePath = Path.Combine(_logDirectory, $"gameserverblocker-{date}.log");
 
             var fileInfo = new FileInfo(filePath);
