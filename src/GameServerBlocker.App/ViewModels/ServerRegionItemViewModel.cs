@@ -9,9 +9,11 @@ namespace GameServerBlocker.App.ViewModels;
 /// </summary>
 public partial class ServerRegionItemViewModel : ObservableObject
 {
-    private static readonly SolidColorBrush FastBrush = CreateFrozenBrush(0x34, 0xD3, 0x99);
-    private static readonly SolidColorBrush MediumBrush = CreateFrozenBrush(0xFB, 0xBF, 0x24);
-    private static readonly SolidColorBrush HighBrush = CreateFrozenBrush(0x94, 0xA3, 0xB8);
+    private static readonly SolidColorBrush LimeBrush = CreateFrozenBrush(0x9A, 0xE6, 0x1A);
+    private static readonly SolidColorBrush DarkGreenBrush = CreateFrozenBrush(0x16, 0xA3, 0x4A);
+    private static readonly SolidColorBrush YellowBrush = CreateFrozenBrush(0xFA, 0xCC, 0x15);
+    private static readonly SolidColorBrush LightRedBrush = CreateFrozenBrush(0xF8, 0x71, 0x71);
+    private static readonly SolidColorBrush DarkRedBrush = CreateFrozenBrush(0xDC, 0x26, 0x26);
     private static readonly SolidColorBrush NeutralBrush = CreateFrozenBrush(0x64, 0x74, 0x8B);
 
     public string Id { get; }
@@ -67,17 +69,28 @@ public partial class ServerRegionItemViewModel : ObservableObject
                 return NeutralBrush;
             }
 
-            if (PingMs.Value < 60)
+            int ping = PingMs.Value;
+            if (ping < 50)
             {
-                return FastBrush;
+                return LimeBrush;
             }
 
-            if (PingMs.Value <= 120)
+            if (ping < 100)
             {
-                return MediumBrush;
+                return DarkGreenBrush;
             }
 
-            return HighBrush;
+            if (ping < 150)
+            {
+                return YellowBrush;
+            }
+
+            if (ping < 200)
+            {
+                return LightRedBrush;
+            }
+
+            return DarkRedBrush;
         }
     }
 

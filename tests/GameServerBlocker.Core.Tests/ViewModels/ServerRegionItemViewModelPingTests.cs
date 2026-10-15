@@ -38,9 +38,11 @@ public class ServerRegionItemViewModelPingTests
     }
 
     [Theory]
-    [InlineData(25, 0x34, 0xD3, 0x99)]   // Low latency (<60ms) -> Green
-    [InlineData(75, 0xFB, 0xBF, 0x24)]   // Medium latency (60-120ms) -> Amber
-    [InlineData(140, 0x94, 0xA3, 0xB8)]  // High latency (>120ms) -> Muted Gray
+    [InlineData(25, 0x9A, 0xE6, 0x1A)]   // 0-49: Lime
+    [InlineData(75, 0x16, 0xA3, 0x4A)]   // 50-99: Dark Green
+    [InlineData(120, 0xFA, 0xCC, 0x15)]  // 100-149: Yellow
+    [InlineData(175, 0xF8, 0x71, 0x71)]  // 150-199: Light Red
+    [InlineData(240, 0xDC, 0x26, 0x26)]  // 200+: Dark Red
     public void PingForegroundBrush_ReflectsQualityTiers(int pingMs, byte expectedR, byte expectedG, byte expectedB)
     {
         var vm = new ServerRegionItemViewModel("Europe", "Europe", "Frankfurt");
