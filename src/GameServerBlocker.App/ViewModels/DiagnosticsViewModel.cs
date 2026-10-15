@@ -568,21 +568,29 @@ public partial class DiagnosticsViewModel : ObservableObject
         }
     }
 
-    public static string FormatProfileDisplayName(BlockingProfile profile) => profile switch
+    public static string FormatProfileDisplayName(BlockingProfile profile)
     {
-        BlockingProfile.AllowAll => "Allow All Servers",
-        BlockingProfile.MiddleEast => "Block Middle East",
-        BlockingProfile.Asia => "Block Asia",
-        BlockingProfile.Europe => "Block Europe",
-        BlockingProfile.NorthAmerica => "Block North America",
-        BlockingProfile.SouthAmerica => "Block South America",
-        BlockingProfile.Oceania => "Block Oceania",
-        BlockingProfile.OutsideEurope => "Europe Only",
-        BlockingProfile.OutsideMiddleEast => "Middle East Only",
-        BlockingProfile.OutsideAsia => "Asia Only",
-        BlockingProfile.AllRegions => "All Blocked",
-        _ => profile.ToString()
-    };
+        if (profile == BlockingProfile.AllowAll) return "Allow All Servers";
+        if (profile == BlockingProfile.AllRegions) return "All Blocked";
+
+        var blockedNames = new List<string>();
+        if (profile.HasFlag(BlockingProfile.MiddleEast)) blockedNames.Add("Middle East");
+        if (profile.HasFlag(BlockingProfile.Asia)) blockedNames.Add("Asia");
+        if (profile.HasFlag(BlockingProfile.Europe)) blockedNames.Add("Europe");
+        if (profile.HasFlag(BlockingProfile.NorthAmerica)) blockedNames.Add("North America");
+        if (profile.HasFlag(BlockingProfile.SouthAmerica)) blockedNames.Add("South America");
+        if (profile.HasFlag(BlockingProfile.Oceania)) blockedNames.Add("Oceania");
+
+        if (blockedNames.Count == 0)
+        {
+            if (profile.HasFlag(BlockingProfile.OutsideEurope)) return "Europe Only";
+            if (profile.HasFlag(BlockingProfile.OutsideMiddleEast)) return "Middle East Only";
+            if (profile.HasFlag(BlockingProfile.OutsideAsia)) return "Asia Only";
+            return profile.ToString();
+        }
+
+        return "Block " + string.Join(", ", blockedNames);
+    }
 
     public static bool RuleBelongsToGame(InstalledRuleInfo rule, string gameId, string displayName, string exeName, string? activePath)
     {

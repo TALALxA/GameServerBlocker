@@ -116,7 +116,7 @@ public class FirewallRuleChunkerTests
             new(IPNetwork.Parse("34.166.0.0/16"), "me-central2", "Google", false)
         };
 
-        // 1. Overwatch
+        // 1. Overwatch (Middle East -> ME)
         var owSpecs = FirewallRuleChunker.CreateRuleSpecs(
             BlockingProfile.MiddleEast,
             "genOw",
@@ -124,10 +124,10 @@ public class FirewallRuleChunkerTests
             prefixes);
 
         Assert.Equal(2, owSpecs.Count);
-        Assert.Equal("GameServerBlocker - Overwatch - Block Middle East - Outbound - genOw - 01", owSpecs[0].Name);
-        Assert.Equal("GameServerBlocker - Overwatch - Block Middle East - Inbound - genOw - 01", owSpecs[1].Name);
+        Assert.Equal("GameServerBlocker - Overwatch - Block ME - Outbound - genOw - 01", owSpecs[0].Name);
+        Assert.Equal("GameServerBlocker - Overwatch - Block ME - Inbound - genOw - 01", owSpecs[1].Name);
 
-        // 2. Deadlock
+        // 2. Deadlock (Asia)
         var dlSpecs = FirewallRuleChunker.CreateRuleSpecs(
             BlockingProfile.Asia,
             "genDl",
@@ -137,6 +137,17 @@ public class FirewallRuleChunkerTests
         Assert.Equal(2, dlSpecs.Count);
         Assert.Equal("GameServerBlocker - Deadlock - Block Asia - Outbound - genDl - 01", dlSpecs[0].Name);
         Assert.Equal("GameServerBlocker - Deadlock - Block Asia - Inbound - genDl - 01", dlSpecs[1].Name);
+
+        // 3. Deadlock (Middle East + Asia -> Block ME, Asia)
+        var dlMultiSpecs = FirewallRuleChunker.CreateRuleSpecs(
+            BlockingProfile.MiddleEast | BlockingProfile.Asia,
+            "genMulti",
+            @"C:\Program Files (x86)\Steam\steamapps\common\Deadlock\game\bin\win64\deadlock.exe",
+            prefixes);
+
+        Assert.Equal(2, dlMultiSpecs.Count);
+        Assert.Equal("GameServerBlocker - Deadlock - Block ME, Asia - Outbound - genMulti - 01", dlMultiSpecs[0].Name);
+        Assert.Equal("GameServerBlocker - Deadlock - Block ME, Asia - Inbound - genMulti - 01", dlMultiSpecs[1].Name);
     }
 
     [Fact]
@@ -147,7 +158,7 @@ public class FirewallRuleChunkerTests
             new(IPNetwork.Parse("34.95.128.0/17"), "southamerica-east1", "Google", false)
         };
 
-        // South America
+        // South America (SA)
         var saSpecs = FirewallRuleChunker.CreateRuleSpecs(
             BlockingProfile.SouthAmerica,
             "genSa",
@@ -155,10 +166,10 @@ public class FirewallRuleChunkerTests
             prefixes);
 
         Assert.Equal(2, saSpecs.Count);
-        Assert.Equal("GameServerBlocker - Overwatch - Block South America - Outbound - genSa - 01", saSpecs[0].Name);
+        Assert.Equal("GameServerBlocker - Overwatch - Block SA - Outbound - genSa - 01", saSpecs[0].Name);
         Assert.Equal(BlockingProfile.SouthAmerica, saSpecs[0].Metadata.Profile);
 
-        // Oceania
+        // Oceania (OCE)
         var oceSpecs = FirewallRuleChunker.CreateRuleSpecs(
             BlockingProfile.Oceania,
             "genOce",
@@ -166,10 +177,10 @@ public class FirewallRuleChunkerTests
             prefixes);
 
         Assert.Equal(2, oceSpecs.Count);
-        Assert.Equal("GameServerBlocker - Overwatch - Block Oceania - Outbound - genOce - 01", oceSpecs[0].Name);
+        Assert.Equal("GameServerBlocker - Overwatch - Block OCE - Outbound - genOce - 01", oceSpecs[0].Name);
         Assert.Equal(BlockingProfile.Oceania, oceSpecs[0].Metadata.Profile);
 
-        // Combined dynamic flags (NorthAmerica | SouthAmerica)
+        // Combined dynamic flags (NorthAmerica | SouthAmerica -> Block NA, SA)
         var combinedProfile = BlockingProfile.NorthAmerica | BlockingProfile.SouthAmerica;
         var combinedSpecs = FirewallRuleChunker.CreateRuleSpecs(
             combinedProfile,
@@ -178,6 +189,7 @@ public class FirewallRuleChunkerTests
             prefixes);
 
         Assert.Equal(2, combinedSpecs.Count);
+        Assert.Equal("GameServerBlocker - Overwatch - Block NA, SA - Outbound - genComb - 01", combinedSpecs[0].Name);
         Assert.Equal(combinedProfile, combinedSpecs[0].Metadata.Profile);
     }
 }

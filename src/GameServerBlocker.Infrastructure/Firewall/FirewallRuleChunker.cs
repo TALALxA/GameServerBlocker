@@ -118,22 +118,34 @@ public static class FirewallRuleChunker
     }
 
     /// <summary>
-    /// Formats the profile into a clean, human-readable display name for firewall rule labeling.
+    /// Formats the profile into a clean, human-readable display name for firewall rule labeling using short region codes.
     /// </summary>
-    public static string FormatProfileDisplayName(BlockingProfile profile) => profile switch
+    public static string FormatProfileDisplayName(BlockingProfile profile)
     {
-        BlockingProfile.MiddleEast => "Block Middle East",
-        BlockingProfile.Asia => "Block Asia",
-        BlockingProfile.Europe => "Block Europe",
-        BlockingProfile.NorthAmerica => "Block North America",
-        BlockingProfile.SouthAmerica => "Block South America",
-        BlockingProfile.Oceania => "Block Oceania",
-        BlockingProfile.OutsideEurope => "Europe Only",
-        BlockingProfile.OutsideMiddleEast => "Middle East Only",
-        BlockingProfile.OutsideAsia => "Asia Only",
-        BlockingProfile.AllRegions => "All Blocked",
-        _ => profile.ToString()
-    };
+        if (profile == BlockingProfile.AllowAll)
+            return "Allow All";
+
+        if (profile == BlockingProfile.AllRegions)
+            return "All Blocked";
+
+        var blockedCodes = new List<string>();
+        if (profile.HasFlag(BlockingProfile.MiddleEast)) blockedCodes.Add("ME");
+        if (profile.HasFlag(BlockingProfile.Asia)) blockedCodes.Add("Asia");
+        if (profile.HasFlag(BlockingProfile.Europe)) blockedCodes.Add("EU");
+        if (profile.HasFlag(BlockingProfile.NorthAmerica)) blockedCodes.Add("NA");
+        if (profile.HasFlag(BlockingProfile.SouthAmerica)) blockedCodes.Add("SA");
+        if (profile.HasFlag(BlockingProfile.Oceania)) blockedCodes.Add("OCE");
+
+        if (blockedCodes.Count == 0)
+        {
+            if (profile.HasFlag(BlockingProfile.OutsideEurope)) return "Europe Only";
+            if (profile.HasFlag(BlockingProfile.OutsideMiddleEast)) return "Middle East Only";
+            if (profile.HasFlag(BlockingProfile.OutsideAsia)) return "Asia Only";
+            return profile.ToString();
+        }
+
+        return "Block " + string.Join(", ", blockedCodes);
+    }
 
     private static List<List<T>> ChunkList<T>(IReadOnlyList<T> source, int chunkSize)
     {

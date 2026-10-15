@@ -22,24 +22,9 @@ public enum BlockingProfile
     Asia = 1 << 1,
 
     /// <summary>
-    /// Blocks regional server ranges outside Europe (Middle East + Asia).
-    /// </summary>
-    OutsideEurope = 3,
-
-    /// <summary>
     /// Blocks regional server ranges located in Europe.
     /// </summary>
     Europe = 1 << 2,
-
-    /// <summary>
-    /// Blocks regional server ranges outside Asia (Middle East + Europe).
-    /// </summary>
-    OutsideAsia = 5,
-
-    /// <summary>
-    /// Blocks regional server ranges outside Middle East (Asia + Europe).
-    /// </summary>
-    OutsideMiddleEast = 6,
 
     /// <summary>
     /// Blocks North America regional server ranges.
@@ -55,6 +40,21 @@ public enum BlockingProfile
     /// Blocks Oceania and Australia regional server ranges.
     /// </summary>
     Oceania = 1 << 5,
+
+    /// <summary>
+    /// Legacy profile: Blocks regional server ranges outside Europe (Middle East + Asia).
+    /// </summary>
+    OutsideEurope = 1 << 6,
+
+    /// <summary>
+    /// Legacy profile: Blocks regional server ranges outside Asia (Middle East + Europe).
+    /// </summary>
+    OutsideAsia = 1 << 7,
+
+    /// <summary>
+    /// Legacy profile: Blocks regional server ranges outside Middle East (Asia + Europe).
+    /// </summary>
+    OutsideMiddleEast = 1 << 8,
 
     /// <summary>
     /// Blocks all regional server ranges across supported regions.

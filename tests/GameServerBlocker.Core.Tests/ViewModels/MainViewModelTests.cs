@@ -3,6 +3,7 @@ using GameServerBlocker.App.Services;
 using GameServerBlocker.App.ViewModels;
 using GameServerBlocker.Core.Interfaces;
 using GameServerBlocker.Core.Models;
+using GameServerBlocker.Infrastructure.Firewall;
 using Xunit;
 
 namespace GameServerBlocker.Core.Tests.ViewModels;
@@ -774,7 +775,7 @@ public class MainViewModelTests
 
         vm.ToggleRegion(asia);
         Assert.True(asia.IsBlocked);
-        Assert.Equal(BlockingProfile.OutsideEurope, vm.SelectedProfile);
+        Assert.Equal(BlockingProfile.MiddleEast | BlockingProfile.Asia, vm.SelectedProfile);
         Assert.Equal("Blocked: Middle East, Asia", vm.BlockedRegionsSummaryText);
         Assert.Equal("Matchmaking on: Europe, North America, South America, Oceania", vm.MatchmakingSummaryText);
 
@@ -1188,6 +1189,35 @@ public class MainViewModelTests
         Assert.Equal(BlockingProfile.AllRegions, vm.SelectedProfile);
         Assert.False(vm.CanApplySettings());
         Assert.Equal("At least one server region must remain allowed", vm.ApplyButtonTooltip);
+    }
+
+    [Fact]
+    public async Task Deadlock_WhenMiddleEastAndAsiaBlocked_SelectedProfileIsDynamicFlags_NotOutsideEurope()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        await vm.InitializeAsync();
+        await vm.SelectGameAsync("deadlock");
+
+        var me = vm.ServerRegions.First(r => r.Id == "MiddleEast");
+        var asia = vm.ServerRegions.First(r => r.Id == "Asia");
+
+        vm.ToggleRegion(me);
+        vm.ToggleRegion(asia);
+
+        Assert.True(me.IsBlocked);
+        Assert.True(asia.IsBlocked);
+        Assert.False(vm.ServerRegions.First(r => r.Id == "Europe").IsBlocked);
+        Assert.False(vm.ServerRegions.First(r => r.Id == "NorthAmerica").IsBlocked);
+        Assert.False(vm.ServerRegions.First(r => r.Id == "SouthAmerica").IsBlocked);
+        Assert.False(vm.ServerRegions.First(r => r.Id == "Oceania").IsBlocked);
+
+        Assert.Equal(BlockingProfile.MiddleEast | BlockingProfile.Asia, vm.SelectedProfile);
+        Assert.NotEqual(BlockingProfile.OutsideEurope, vm.SelectedProfile);
+        Assert.Equal("Blocked: Middle East, Asia", vm.BlockedRegionsSummaryText);
+        Assert.Equal("Matchmaking on: Europe, North America, South America, Oceania", vm.MatchmakingSummaryText);
+
+        var ruleNamePart = FirewallRuleChunker.FormatProfileDisplayName(vm.SelectedProfile);
+        Assert.Equal("Block ME, Asia", ruleNamePart);
     }
 }
 

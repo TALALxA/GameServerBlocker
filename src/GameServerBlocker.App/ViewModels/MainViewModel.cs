@@ -1192,18 +1192,6 @@ public partial class MainViewModel : ObservableObject
             else if (saBlocked) SelectedProfile = BlockingProfile.SouthAmerica;
             else if (oceBlocked) SelectedProfile = BlockingProfile.Oceania;
         }
-        else if (meBlocked && asiaBlocked && !euBlocked && !naBlocked && !saBlocked && !oceBlocked)
-        {
-            SelectedProfile = BlockingProfile.OutsideEurope;
-        }
-        else if (!meBlocked && asiaBlocked && euBlocked && !naBlocked && !saBlocked && !oceBlocked)
-        {
-            SelectedProfile = BlockingProfile.OutsideMiddleEast;
-        }
-        else if (meBlocked && !asiaBlocked && euBlocked && !naBlocked && !saBlocked && !oceBlocked)
-        {
-            SelectedProfile = BlockingProfile.OutsideAsia;
-        }
         else
         {
             BlockingProfile p = BlockingProfile.AllowAll;
