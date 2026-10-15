@@ -36,6 +36,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "startwithwindows"; Description: "Start GameServer Blocker with Windows (minimized to tray)"; Flags: unchecked
+
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "GameServerBlocker"; ValueData: """{app}\{#MyAppExeName}"" --minimized"; Flags: uninsdeletevalue; Tasks: startwithwindows
 
 [Files]
 Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -164,7 +168,11 @@ begin
   end
   else if CurUninstallStep = usPostUninstall then
   begin
-    // After files are removed, wipe user data and startup registry if requested
+    // Clean HKCU startup run and Task Manager StartupApproved entries
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'GameServerBlocker');
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'GameServerBlocker');
+
+    // After files are removed, wipe user data if requested
     if DeleteUserData then
     begin
       DataDir := ExpandConstant('{localappdata}\GameServerBlocker');
@@ -172,8 +180,6 @@ begin
       begin
         DelTree(DataDir, True, True, True);
       end;
-      // Clean HKCU startup run entry
-      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'GameServerBlocker');
     end;
   end;
 end;

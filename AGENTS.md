@@ -82,7 +82,7 @@ CRITICAL: Every window in this application (both existing windows and any new wi
 - Minimal UI: The Settings screen is built-in within the main application window, remaining minimal, clean, and completely free of developer/technical jargon (no CIDR, subnet counts, sync tokens, generation IDs, or raw protocol descriptions).
 - Single-Page Layout:
   - Clean card-based sections: Startup preferences, System Tray behavior, Application Logs, and Application Information.
-  - Settings navigation button: Unified toggle button in the custom title bar utility area ([Settings] / [Back to Games]) providing zero cursor travel.
+  - Settings navigation button: Unified toggle button in the custom title bar utility area ([Settings] / [Back]) providing zero cursor travel.
   - Full-Window Workspace: When opened, Settings occupies the entire window workspace (hiding the sidebar) with the unified title bar toggle and Escape shortcut.
   - Active firewall filtering state is surfaced directly on the dashboard profile cards.
 - No Redundant Game Paths: Game paths and browse buttons are managed on each game's card in the main window and must NOT be duplicated in Settings.

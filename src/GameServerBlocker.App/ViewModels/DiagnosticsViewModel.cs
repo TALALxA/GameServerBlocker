@@ -116,6 +116,7 @@ public partial class DiagnosticsViewModel : ObservableObject
 
     private readonly IStartupService? _startupService;
     private readonly ISettingsService? _settingsService;
+    private bool _isSynchronizingPreferences;
 
     public DiagnosticsViewModel(
         IFirewallService firewallService,
@@ -210,6 +211,7 @@ public partial class DiagnosticsViewModel : ObservableObject
 
     async partial void OnStartWithWindowsChanged(bool value)
     {
+        if (_isSynchronizingPreferences) return;
         _startupService?.SetStartWithWindows(value, startMinimized: StartMinimized);
         if (_settingsService != null)
         {
@@ -219,6 +221,7 @@ public partial class DiagnosticsViewModel : ObservableObject
 
     async partial void OnMinimizeToTrayOnCloseChanged(bool value)
     {
+        if (_isSynchronizingPreferences) return;
         if (_settingsService != null)
         {
             await _settingsService.UpdateAsync(s => s with { MinimizeToTrayOnClose = value });
@@ -227,6 +230,7 @@ public partial class DiagnosticsViewModel : ObservableObject
 
     async partial void OnStartMinimizedChanged(bool value)
     {
+        if (_isSynchronizingPreferences) return;
         if (StartWithWindows)
         {
             _startupService?.SetStartWithWindows(true, startMinimized: value);
@@ -526,14 +530,22 @@ public partial class DiagnosticsViewModel : ObservableObject
             }
 
             // 4. Synchronize startup & tray preferences
-            if (_startupService != null)
+            _isSynchronizingPreferences = true;
+            try
             {
-                StartWithWindows = _startupService.IsStartWithWindowsEnabled();
+                if (_startupService != null)
+                {
+                    StartWithWindows = _startupService.IsStartWithWindowsEnabled();
+                }
+                if (_settingsService != null)
+                {
+                    MinimizeToTrayOnClose = _settingsService.Current.MinimizeToTrayOnClose;
+                    StartMinimized = _settingsService.Current.StartMinimized;
+                }
             }
-            if (_settingsService != null)
+            finally
             {
-                MinimizeToTrayOnClose = _settingsService.Current.MinimizeToTrayOnClose;
-                StartMinimized = _settingsService.Current.StartMinimized;
+                _isSynchronizingPreferences = false;
             }
         }
         catch (Exception ex)

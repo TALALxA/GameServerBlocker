@@ -97,14 +97,14 @@
                                 <TextBlock Text="Settings" VerticalAlignment="Center" />
                             </StackPanel>
 
-                            <!-- Settings Active Mode: Left Arrow + "Back to Games" -->
+                            <!-- Settings Active Mode: Left Arrow + "Back" -->
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                         Visibility="{Binding IsSettingsViewActive, Converter={StaticResource BoolToVisConverter}}">
                                 <Path Width="8" Height="9" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,6,0"
                                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                       StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       Data="M 6,1 L 1,6 L 6,11" />
-                                <TextBlock Text="Back to Games" VerticalAlignment="Center" />
+                                <TextBlock Text="Back" VerticalAlignment="Center" />
                             </StackPanel>
                         </Grid>
                     </Button>
