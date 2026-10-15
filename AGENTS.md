@@ -62,13 +62,16 @@ CRITICAL: Every window in this application (both existing windows and any new wi
 6. No Redundant In-Window Title:
    - Do not add duplicate large title headers inside the content grid since the window title is already clearly shown in the custom title bar.
 
-## 3. Single-Instance Enforcement
+## 3. Single-Instance Enforcement & Lifecycle Messages
 - Only ONE instance of GameServer Blocker is permitted to run per user session.
 - Managed via session mutex: "Local\GameServerBlocker_SingleInstance_Mutex_9D423F8B".
 - When a secondary instance launches:
   - It broadcasts the registered Win32 message "GameServerBlocker_RestoreWindow_Message" via HWND_BROADCAST (unless launched with --minimized).
   - The running instance intercepts this message in its WndProc hook and calls RestoreAndActivate() to unhide, restore, and focus the existing window.
   - The secondary instance immediately exits.
+- Clean Shutdown & Installer / Uninstaller Signaling:
+  - Listens for registered Win32 message "GameServerBlocker_Exit_Message" via HWND_BROADCAST.
+  - When received, intercepts in WndProc and calls ExitApplication(), cleanly disposing the system tray icon and terminating the process.
 
 ## 4. System Tray & Windows Startup
 - Native System Tray: Shell_NotifyIconW and ExtractIconW without bulky WinForms dependencies.

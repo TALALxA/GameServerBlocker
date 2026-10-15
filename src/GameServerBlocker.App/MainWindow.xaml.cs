@@ -28,6 +28,7 @@ public partial class MainWindow : Window
 
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const string RestoreWindowMessageName = "GameServerBlocker_RestoreWindow_Message";
+    public const string ExitApplicationMessageName = "GameServerBlocker_Exit_Message";
     private const int WM_GETMINMAXINFO = 0x0024;
     private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
 
@@ -67,6 +68,7 @@ public partial class MainWindow : Window
     }
 
     private uint _restoreWindowMsg;
+    private uint _exitWindowMsg;
 
     private readonly MainViewModel _viewModel;
     private readonly Services.TrayIconManager? _trayIconManager;
@@ -113,10 +115,11 @@ public partial class MainWindow : Window
                 // Gracefully ignore if running on an OS build without immersive dark mode support
             }
 
-            // Hook message loop for single-instance restore broadcasts
+            // Hook message loop for single-instance restore broadcasts and uninstaller exit signals
             try
             {
                 _restoreWindowMsg = RegisterWindowMessage(RestoreWindowMessageName);
+                _exitWindowMsg = RegisterWindowMessage(ExitApplicationMessageName);
                 var source = HwndSource.FromHwnd(hwnd);
                 source?.AddHook(WndProc);
             }
@@ -136,6 +139,15 @@ public partial class MainWindow : Window
         {
             RestoreAndActivate();
             handled = true;
+        }
+        else if (_exitWindowMsg != 0 && msg == _exitWindowMsg)
+        {
+            ExitApplication();
+            handled = true;
+        }
+        else if (msg == 0x0011 /* WM_QUERYENDSESSION */ || msg == 0x0016 /* WM_ENDSESSION */)
+        {
+            _isExplicitExit = true;
         }
         else if (msg == WM_GETMINMAXINFO)
         {

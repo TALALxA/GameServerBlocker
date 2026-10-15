@@ -73,6 +73,36 @@ external 'CreateWindowExW@user32.dll stdcall';
 function DestroyIcon(hIcon: LongWord): Boolean;
 external 'DestroyIcon@user32.dll stdcall';
 
+function PostMessage(hWnd: HWND; Msg: UINT; wParam: LongWord; lParam: LongWord): Boolean;
+external 'PostMessageW@user32.dll stdcall';
+
+function RegisterWindowMessage(lpString: String): UINT;
+external 'RegisterWindowMessageW@user32.dll stdcall';
+
+procedure StopRunningGameServerBlocker();
+var
+  MsgId: UINT;
+  ResultCode: Integer;
+begin
+  // 1. Broadcast graceful exit message to running GameServerBlocker instances
+  MsgId := RegisterWindowMessage('GameServerBlocker_Exit_Message');
+  if MsgId <> 0 then
+  begin
+    PostMessage(HWND_BROADCAST, MsgId, 0, 0);
+    Sleep(500);
+  end;
+
+  // 2. Failsafe: Terminate any remaining client or elevated worker instances
+  Exec('taskkill.exe', '/F /T /IM GameServerBlocker.exe /IM GameServerBlocker.Elevated.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(250);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  StopRunningGameServerBlocker();
+end;
+
 var
   RemoveFirewallRules: Boolean;
   DeleteUserData: Boolean;
@@ -226,7 +256,10 @@ var
 begin
   if CurUninstallStep = usUninstall then
   begin
-    // Prior to file deletion, clear firewall rules if requested
+    // 1. Terminate running UI client so it stops interacting and releases file locks
+    StopRunningGameServerBlocker();
+
+    // 2. Prior to file deletion, clear firewall rules if requested
     if RemoveFirewallRules then
     begin
       AppDir := ExpandConstant('{app}');
@@ -237,9 +270,15 @@ begin
       // Failsafe: Run powershell to remove any remaining GameServerBlocker rules
       Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-NetFirewallRule -Name ''GameServerBlocker_*'' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     end;
+
+    // 3. Ensure elevated worker and any residual instances are completely terminated
+    StopRunningGameServerBlocker();
   end
   else if CurUninstallStep = usPostUninstall then
   begin
+    // Ensure processes are definitely terminated after uninstall
+    StopRunningGameServerBlocker();
+
     // Clean HKCU startup run and Task Manager StartupApproved entries
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'GameServerBlocker');
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'GameServerBlocker');

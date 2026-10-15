@@ -16,6 +16,7 @@ public partial class App : Application
 {
     private const string MutexName = "Local\\GameServerBlocker_SingleInstance_Mutex_9D423F8B";
     public const string RestoreWindowMessageName = "GameServerBlocker_RestoreWindow_Message";
+    public const string ExitApplicationMessageName = "GameServerBlocker_Exit_Message";
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern uint RegisterWindowMessage(string lpString);
