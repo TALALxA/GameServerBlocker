@@ -64,6 +64,7 @@ public partial class App : Application
         // UI abstractions and ViewModels
         serviceCollection.AddSingleton<IFileDialogService, WpfFileDialogService>();
         serviceCollection.AddSingleton<IDiagnosticsDialogService, WpfDiagnosticsDialogService>();
+        serviceCollection.AddSingleton<IClipboardService, WpfClipboardService>();
         serviceCollection.AddSingleton<TrayIconManager>();
         serviceCollection.AddSingleton<DiagnosticsViewModel>();
         serviceCollection.AddSingleton<MainViewModel>();

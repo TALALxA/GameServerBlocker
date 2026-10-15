@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -96,6 +97,9 @@ public partial class DiagnosticsViewModel : ObservableObject
     private string _logsDirectory = string.Empty;
 
     [ObservableProperty]
+    private string _copyLogsButtonText = "Copy Logs";
+
+    [ObservableProperty]
     private bool _startWithWindows;
 
     [ObservableProperty]
@@ -116,6 +120,7 @@ public partial class DiagnosticsViewModel : ObservableObject
 
     private readonly IStartupService? _startupService;
     private readonly ISettingsService? _settingsService;
+    private readonly Services.IClipboardService? _clipboardService;
     private bool _isSynchronizingPreferences;
 
     public DiagnosticsViewModel(
@@ -123,7 +128,7 @@ public partial class DiagnosticsViewModel : ObservableObject
         ICloudDataService cloudDataService,
         IOverwatchLocator overwatchLocator,
         ILogger<DiagnosticsViewModel>? logger = null)
-        : this(firewallService, cloudDataService, overwatchLocator, null, null, null, logger)
+        : this(firewallService, cloudDataService, overwatchLocator, null, null, null, null, logger)
     {
     }
 
@@ -133,7 +138,7 @@ public partial class DiagnosticsViewModel : ObservableObject
         IOverwatchLocator overwatchLocator,
         IGameRegistry? gameRegistry,
         ILogger<DiagnosticsViewModel>? logger = null)
-        : this(firewallService, cloudDataService, overwatchLocator, gameRegistry, null, null, logger)
+        : this(firewallService, cloudDataService, overwatchLocator, gameRegistry, null, null, null, logger)
     {
     }
 
@@ -145,6 +150,19 @@ public partial class DiagnosticsViewModel : ObservableObject
         IStartupService? startupService,
         ISettingsService? settingsService,
         ILogger<DiagnosticsViewModel>? logger = null)
+        : this(firewallService, cloudDataService, overwatchLocator, gameRegistry, startupService, settingsService, null, logger)
+    {
+    }
+
+    public DiagnosticsViewModel(
+        IFirewallService firewallService,
+        ICloudDataService cloudDataService,
+        IOverwatchLocator overwatchLocator,
+        IGameRegistry? gameRegistry,
+        IStartupService? startupService,
+        ISettingsService? settingsService,
+        Services.IClipboardService? clipboardService,
+        ILogger<DiagnosticsViewModel>? logger = null)
     {
         _firewallService = firewallService;
         _cloudDataService = cloudDataService;
@@ -152,6 +170,7 @@ public partial class DiagnosticsViewModel : ObservableObject
         _gameRegistry = gameRegistry;
         _startupService = startupService;
         _settingsService = settingsService;
+        _clipboardService = clipboardService;
         _logger = logger;
 
         LogsDirectory = Path.Combine(
@@ -579,6 +598,71 @@ public partial class DiagnosticsViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger?.LogError(ex, "Failed to open logs folder.");
+        }
+    }
+
+    [RelayCommand]
+    public async Task CopyLogsAsync()
+    {
+        if (CopyLogsButtonText == "Copied!")
+            return;
+
+        try
+        {
+            if (!Directory.Exists(LogsDirectory))
+            {
+                CopyLogsButtonText = "No Logs";
+                await Task.Delay(2000);
+                CopyLogsButtonText = "Copy Logs";
+                return;
+            }
+
+            var dirInfo = new DirectoryInfo(LogsDirectory);
+            var latestLog = dirInfo.GetFiles("*.log")
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .FirstOrDefault();
+
+            if (latestLog == null)
+            {
+                CopyLogsButtonText = "No Logs";
+                await Task.Delay(2000);
+                CopyLogsButtonText = "Copy Logs";
+                return;
+            }
+
+            string logContent;
+            using (var stream = new FileStream(latestLog.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                logContent = await reader.ReadToEndAsync();
+            }
+
+            if (!string.IsNullOrWhiteSpace(logContent))
+            {
+                if (_clipboardService != null)
+                {
+                    _clipboardService.SetText(logContent);
+                }
+                else
+                {
+                    System.Windows.Clipboard.SetDataObject(logContent, true);
+                }
+                CopyLogsButtonText = "Copied!";
+            }
+            else
+            {
+                CopyLogsButtonText = "Empty Log";
+            }
+
+            await Task.Delay(2000);
+            CopyLogsButtonText = "Copy Logs";
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Could not copy application logs to clipboard.");
+            CopyLogsButtonText = "Failed";
+            await Task.Delay(2000);
+            CopyLogsButtonText = "Copy Logs";
         }
     }
 

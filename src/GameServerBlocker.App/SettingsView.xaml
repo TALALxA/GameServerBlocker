@@ -121,15 +121,21 @@
                                            ToolTip="{Binding LogsDirectory}"
                                            Margin="0,4,0,0" />
                             </StackPanel>
-                            <Button Grid.Column="1"
-                                    Content="Open Logs"
-                                    Command="{Binding OpenLogsFolderCommand}"
-                                    Style="{StaticResource SecondaryButtonStyle}"
-                                    VerticalAlignment="Center"
-                                    Margin="16,0,0,0"
-                                    Padding="16,6" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                <Button Content="{Binding CopyLogsButtonText}"
+                                        Command="{Binding CopyLogsCommand}"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        VerticalAlignment="Center"
+                                        Margin="0,0,8,0"
+                                        Padding="14,6" />
+                                <Button Content="Open Logs"
+                                        Command="{Binding OpenLogsFolderCommand}"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        VerticalAlignment="Center"
+                                        Padding="14,6" />
+                            </StackPanel>
                         </Grid>
-                        <TextBlock Text="Logs are automatically deleted after 7 days or when the maximum size is reached (10 MB)."
+                        <TextBlock Text="Logs are automatically deleted after 3 days or when the maximum size is reached (5 MB)."
                                    FontSize="11"
                                    Foreground="{StaticResource SecondaryTextBrush}"
                                    Margin="0,10,0,0" />

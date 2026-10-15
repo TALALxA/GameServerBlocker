@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Logging;
+using GameServerBlocker.App.Services;
 using GameServerBlocker.App.ViewModels;
 using GameServerBlocker.Core.Interfaces;
 using GameServerBlocker.Core.Models;
@@ -183,6 +184,77 @@ public class DiagnosticsViewModelTests
             logger.Messages);
         Assert.True(settings.Current.MinimizeToTrayOnClose);
         Assert.False(settings.Current.StartMinimized);
+    }
+
+    private class FakeClipboardService : IClipboardService
+    {
+        public string? CopiedText { get; private set; }
+        public void SetText(string text) => CopiedText = text;
+    }
+
+    [Fact]
+    public async Task CopyLogsAsync_WhenLogFileExists_CopiesContentToClipboard()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "gsb_diag_log_test_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var logFile = Path.Combine(tempDir, "gsb-2026-10-16.log");
+            await File.WriteAllTextAsync(logFile, "[INFO] Application started.\n[INFO] Switched to Deadlock.");
+
+            var clipboard = new FakeClipboardService();
+            var vm = new DiagnosticsViewModel(
+                new FakeFirewallService(),
+                new FakeCloudDataService(),
+                new FakeOverwatchLocator(),
+                null, null, null, clipboard)
+            {
+                LogsDirectory = tempDir
+            };
+
+            await vm.CopyLogsAsync();
+
+            Assert.Equal("[INFO] Application started.\n[INFO] Switched to Deadlock.", clipboard.CopiedText);
+            Assert.Equal("Copy Logs", vm.CopyLogsButtonText);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task CopyLogsAsync_WhenNoLogsExist_HandlesGracefullyWithoutThrowing()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "gsb_diag_empty_test_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var clipboard = new FakeClipboardService();
+            var vm = new DiagnosticsViewModel(
+                new FakeFirewallService(),
+                new FakeCloudDataService(),
+                new FakeOverwatchLocator(),
+                null, null, null, clipboard)
+            {
+                LogsDirectory = tempDir
+            };
+
+            await vm.CopyLogsAsync();
+
+            Assert.Null(clipboard.CopiedText);
+            Assert.Equal("Copy Logs", vm.CopyLogsButtonText);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, true);
+            }
+        }
     }
 
     private class FakeServerDataSource : IServerDataSource
