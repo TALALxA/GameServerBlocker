@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging;
@@ -13,6 +14,7 @@ public sealed class DeadlockLocator : IGameLocator
 {
     private readonly ISettingsService _settingsService;
     private readonly ILogger<DeadlockLocator>? _logger;
+    private readonly ConcurrentDictionary<string, byte> _loggedPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public DeadlockLocator(ISettingsService settingsService, ILogger<DeadlockLocator>? logger = null)
     {
@@ -35,7 +37,10 @@ public sealed class DeadlockLocator : IGameLocator
                 var fullPath = Path.GetFullPath(path);
                 if (seenPaths.Add(fullPath))
                 {
-                    _logger?.LogInformation("Found Deadlock installation at {Path}", fullPath);
+                    if (_loggedPaths.TryAdd(fullPath, 0))
+                    {
+                        _logger?.LogInformation("Found Deadlock installation at {Path}", fullPath);
+                    }
                     discovered.Add(new GameInstallation(fullPath, source, displayName, Exists: true));
                 }
             }

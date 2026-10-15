@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using GameServerBlocker.Core.Models;
 using GameServerBlocker.Infrastructure.Services;
 using Xunit;
@@ -108,6 +109,32 @@ public class SettingsServiceTests : IDisposable
         Assert.Equal("overwatch", settings.SelectedGameId);
         Assert.Null(settings.GetGameSettings("overwatch").CustomExecutablePath);
         Assert.True(settings.CheckStalenessOnStartup);
+    }
+
+    [Fact]
+    public async Task LoadAsync_FileDoesNotExist_LogsDefaultsOnlyOnceAcrossMultipleCalls()
+    {
+        var testLogger = new TestLogger<JsonSettingsService>();
+        var service = new JsonSettingsService(_settingsFile, testLogger);
+
+        await service.LoadAsync();
+        await service.LoadAsync();
+        await service.LoadAsync();
+
+        var defaultsLogs = testLogger.Messages.Where(m => m.Contains("No saved settings found")).ToList();
+        Assert.Single(defaultsLogs);
+    }
+
+    private class TestLogger<T> : ILogger<T>
+    {
+        public List<string> Messages { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            Messages.Add(formatter(state, exception));
+        }
     }
 
     public void Dispose()

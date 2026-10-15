@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using GameServerBlocker.Core.Interfaces;
 using GameServerBlocker.Core.Models;
 using GameServerBlocker.Infrastructure.Locators;
@@ -93,6 +94,40 @@ public class OverwatchLocatorTests : IDisposable
         {
             Assert.NotEmpty(detected);
             Assert.Contains(detected, i => i.ExecutablePath.EndsWith("Overwatch.exe", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Fact]
+    public async Task DetectInstallationsAsync_CalledMultipleTimes_LogsDiscoveredPathOnlyOnce()
+    {
+        var customPath = Path.Combine(_tempDir, "Overwatch.exe");
+        File.WriteAllText(customPath, "dummy binary content");
+
+        _mockSettingsService.Current = new AppSettings().WithGameSettings("overwatch", gs => gs with { CustomExecutablePath = customPath });
+        var testLogger = new TestLogger<OverwatchLocator>();
+        var locator = new OverwatchLocator(_mockSettingsService, testLogger);
+
+        await locator.DetectInstallationsAsync();
+        await locator.DetectInstallationsAsync();
+        await locator.DetectInstallationsAsync();
+
+        var customLogs = testLogger.Messages.Where(m => m.Contains(customPath)).ToList();
+        Assert.Single(customLogs);
+
+        var installLogs = testLogger.Messages.Where(m => m.Contains("Found Overwatch 2 installation")).ToList();
+        Assert.NotEmpty(installLogs);
+        Assert.All(installLogs.GroupBy(m => m), g => Assert.Single(g));
+    }
+
+    private class TestLogger<T> : ILogger<T>
+    {
+        public List<string> Messages { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            Messages.Add(formatter(state, exception));
         }
     }
 

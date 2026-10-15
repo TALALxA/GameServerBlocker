@@ -14,6 +14,7 @@ public sealed class JsonSettingsService : ISettingsService
     private readonly ILogger<JsonSettingsService>? _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private AppSettings _currentSettings = new();
+    private bool _hasLoggedDefaults;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -40,7 +41,11 @@ public sealed class JsonSettingsService : ISettingsService
         {
             if (!File.Exists(_settingsFilePath))
             {
-                _logger?.LogInformation("No saved settings found. Loading defaults.");
+                if (!_hasLoggedDefaults)
+                {
+                    _hasLoggedDefaults = true;
+                    _logger?.LogInformation("No saved settings found. Loading defaults.");
+                }
                 _currentSettings = new AppSettings();
                 return _currentSettings;
             }

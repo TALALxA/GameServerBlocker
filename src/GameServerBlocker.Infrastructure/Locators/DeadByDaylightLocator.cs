@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,7 @@ public sealed class DeadByDaylightLocator : IGameLocator
 {
     private readonly ISettingsService _settingsService;
     private readonly ILogger<DeadByDaylightLocator>? _logger;
+    private readonly ConcurrentDictionary<string, byte> _loggedPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public DeadByDaylightLocator(ISettingsService settingsService, ILogger<DeadByDaylightLocator>? logger = null)
     {
@@ -36,7 +38,10 @@ public sealed class DeadByDaylightLocator : IGameLocator
                 var fullPath = Path.GetFullPath(path);
                 if (seenPaths.Add(fullPath))
                 {
-                    _logger?.LogInformation("Found Dead by Daylight installation at {Path}", fullPath);
+                    if (_loggedPaths.TryAdd(fullPath, 0))
+                    {
+                        _logger?.LogInformation("Found Dead by Daylight installation at {Path}", fullPath);
+                    }
                     discovered.Add(new GameInstallation(fullPath, source, displayName, Exists: true));
                 }
             }

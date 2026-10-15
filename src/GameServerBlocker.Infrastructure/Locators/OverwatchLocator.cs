@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
@@ -16,6 +17,7 @@ public sealed class OverwatchLocator : IOverwatchLocator, IGameLocator
 {
     private readonly ISettingsService _settingsService;
     private readonly ILogger<OverwatchLocator>? _logger;
+    private readonly ConcurrentDictionary<string, byte> _loggedPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public OverwatchLocator(ISettingsService settingsService, ILogger<OverwatchLocator>? logger = null)
     {
@@ -39,7 +41,10 @@ public sealed class OverwatchLocator : IOverwatchLocator, IGameLocator
                 var fullPath = Path.GetFullPath(path);
                 if (seenPaths.Add(fullPath))
                 {
-                    _logger?.LogInformation("Found Overwatch 2 installation at {Path}", fullPath);
+                    if (_loggedPaths.TryAdd(fullPath, 0))
+                    {
+                        _logger?.LogInformation("Found Overwatch 2 installation at {Path}", fullPath);
+                    }
                     discovered.Add(new OverwatchInstallation(fullPath, source, displayName, Exists: true));
                 }
             }
