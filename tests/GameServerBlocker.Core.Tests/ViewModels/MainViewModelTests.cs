@@ -179,16 +179,17 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public async Task SelectGameAsync_SwitchingGame_LogsPlainSwitchMessageOnce()
+    public async Task SelectGameAsync_SwitchingGame_DoesNotLogSwitchNoise()
     {
         var logger = new TestLogger<MainViewModel>();
-        var (vm, _, _, _, _, _) = CreateSut(logger: logger);
+        var (vm, _, _, _, settings, _) = CreateSut(logger: logger);
         await vm.InitializeAsync();
 
         await vm.SelectGameAsync("deadlock");
         await vm.SelectGameAsync("deadlock");
 
-        Assert.Single(logger.Messages, m => m == "Switched to Deadlock.");
+        Assert.Equal("deadlock", settings.Current.SelectedGameId);
+        Assert.DoesNotContain(logger.Messages, m => m.Contains("Switched to"));
         Assert.DoesNotContain(logger.Messages, m => m.Contains("Settings updated"));
     }
 

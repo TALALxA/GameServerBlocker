@@ -443,7 +443,6 @@ public partial class MainViewModel : ObservableObject
         ApplySettingsCommand.NotifyCanExecuteChanged();
 
         await _settingsService.UpdateAsync(s => s with { SelectedGameId = targetGame.Id });
-        _logger?.LogInformation("Switched to {Game}.", targetGame.DisplayName);
 
         if (IsSettingsViewActive && Diagnostics != null)
         {
