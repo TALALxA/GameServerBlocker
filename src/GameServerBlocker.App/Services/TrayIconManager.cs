@@ -108,7 +108,7 @@ public sealed class TrayIconManager : IDisposable
         _hwnd = new WindowInteropHelper(mainWindow).Handle;
         if (_hwnd == IntPtr.Zero)
         {
-            _logger?.LogWarning("MainWindow HWND not yet created; tray icon initialization deferred.");
+            _logger?.LogDebug("Main window handle not ready; tray icon initialization deferred.");
             return;
         }
 
@@ -145,7 +145,7 @@ public sealed class TrayIconManager : IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Failed to extract application icon for system tray.");
+            _logger?.LogWarning(ex, "Could not load application icon for system tray.");
         }
     }
 
@@ -168,11 +168,11 @@ public sealed class TrayIconManager : IDisposable
         if (Shell_NotifyIcon(NIM_ADD, ref data))
         {
             _isIconAdded = true;
-            _logger?.LogInformation("System tray icon registered successfully.");
+            _logger?.LogInformation("System tray icon ready.");
         }
         else
         {
-            _logger?.LogWarning("Shell_NotifyIcon NIM_ADD returned false.");
+            _logger?.LogWarning("Could not display system tray icon.");
         }
     }
 

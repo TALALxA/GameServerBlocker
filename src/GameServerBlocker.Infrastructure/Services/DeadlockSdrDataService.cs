@@ -119,7 +119,7 @@ public sealed class DeadlockSdrDataService : IServerDataSource
                 return _cachedFeed;
             }
 
-            _logger?.LogInformation("Fetching live Deadlock SDR configuration from Steam API...");
+            _logger?.LogInformation("Downloading latest Deadlock server data...");
             using var response = await _httpClient.GetAsync(SdrConfigUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             response.EnsureSuccessStatusCode();
 
@@ -132,8 +132,7 @@ public sealed class DeadlockSdrDataService : IServerDataSource
             var parsed = await ParseSdrConfigStreamAsync(stream, cancellationToken);
 
             _cachedFeed = parsed;
-            _logger?.LogInformation("Successfully parsed Deadlock SDR feed: {Count} relays, revision {Rev}",
-                parsed.Prefixes.Count, parsed.SyncToken);
+            _logger?.LogInformation("Deadlock server data updated ({Count} server relays loaded).", parsed.Prefixes.Count);
 
             return parsed;
         }

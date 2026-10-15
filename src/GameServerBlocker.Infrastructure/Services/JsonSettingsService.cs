@@ -40,7 +40,7 @@ public sealed class JsonSettingsService : ISettingsService
         {
             if (!File.Exists(_settingsFilePath))
             {
-                _logger?.LogInformation("Settings file not found at {Path}. Initializing defaults.", _settingsFilePath);
+                _logger?.LogInformation("No saved settings found. Loading defaults.");
                 _currentSettings = new AppSettings();
                 return _currentSettings;
             }
@@ -49,13 +49,13 @@ public sealed class JsonSettingsService : ISettingsService
             var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
 
             _currentSettings = loaded ?? new AppSettings();
-            _logger?.LogDebug("Settings successfully loaded from {Path}.", _settingsFilePath);
+            _logger?.LogDebug("Settings loaded successfully.");
 
             return _currentSettings;
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Failed to load settings from {Path}. Reverting to defaults.", _settingsFilePath);
+            _logger?.LogWarning(ex, "Could not load settings. Reverting to defaults.");
             _currentSettings = new AppSettings();
             return _currentSettings;
         }
@@ -80,7 +80,7 @@ public sealed class JsonSettingsService : ISettingsService
             await File.WriteAllTextAsync(_settingsFilePath, json, cancellationToken);
 
             _currentSettings = settings;
-            _logger?.LogInformation("Settings saved to {Path}.", _settingsFilePath);
+            _logger?.LogInformation("Settings saved.");
         }
         finally
         {
@@ -104,7 +104,7 @@ public sealed class JsonSettingsService : ISettingsService
             await File.WriteAllTextAsync(_settingsFilePath, json, cancellationToken);
 
             _currentSettings = updated;
-            _logger?.LogInformation("Settings updated and saved to {Path}.", _settingsFilePath);
+            _logger?.LogInformation("Settings updated.");
             return _currentSettings;
         }
         finally

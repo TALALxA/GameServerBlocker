@@ -550,7 +550,7 @@ public partial class DiagnosticsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Failed to load diagnostics.");
+            _logger?.LogError(ex, "Failed to load settings.");
         }
         finally
         {
@@ -576,7 +576,7 @@ public partial class DiagnosticsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Failed to open logs directory.");
+            _logger?.LogError(ex, "Failed to open logs folder.");
         }
     }
 

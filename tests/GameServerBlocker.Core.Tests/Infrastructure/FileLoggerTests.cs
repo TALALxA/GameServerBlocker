@@ -32,18 +32,19 @@ public class FileLoggerTests : IDisposable
         Assert.True(File.Exists(expectedFile));
 
         var content = File.ReadAllText(expectedFile);
-        Assert.Contains(expectedDate, content);
-        Assert.Contains("[INF] [TestCategory] Test information message 42", content);
-        Assert.Contains("[WRN] [TestCategory] Test warning message", content);
+        Assert.Contains("[INFO] Test information message 42", content);
+        Assert.Contains("[WARNING] Test warning message", content);
+        Assert.DoesNotContain("TestCategory", content);
     }
 
     [Fact]
-    public void FileLogger_TrimsFullNamespaceToClassName()
+    public void FileLogger_OmitsCategoryAndTimestampFromLogOutput()
     {
         using (var provider = new FileLoggerProvider(_tempLogDir))
         {
             var logger = provider.CreateLogger("GameServerBlocker.Infrastructure.Services.JsonSettingsService");
             logger.LogInformation("Configuration loaded");
+            logger.LogError("An error occurred");
 
             Thread.Sleep(300);
         }
@@ -53,8 +54,10 @@ public class FileLoggerTests : IDisposable
         Assert.True(File.Exists(expectedFile));
 
         var content = File.ReadAllText(expectedFile);
-        Assert.Contains("[INF] [JsonSettingsService] Configuration loaded", content);
-        Assert.DoesNotContain("[GameServerBlocker.Infrastructure.Services.JsonSettingsService]", content);
+        Assert.Contains("[INFO] Configuration loaded", content);
+        Assert.Contains("[ERROR] An error occurred", content);
+        Assert.DoesNotContain("JsonSettingsService", content);
+        Assert.DoesNotContain(expectedDate, content);
     }
 
     [Fact]

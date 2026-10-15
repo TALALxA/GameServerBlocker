@@ -130,7 +130,7 @@ public sealed class ElevatedWorkerClient : IElevatedWorkerClient
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Failed to communicate with elevated worker over pipe {Pipe}", PipeName);
+            _logger?.LogError(ex, "Failed to communicate with permission helper.");
             return new FirewallApplyResult(
                 Success: false,
                 ActiveProfile: BlockingProfile.AllowAll,
@@ -148,7 +148,7 @@ public sealed class ElevatedWorkerClient : IElevatedWorkerClient
 
         if (!File.Exists(exePath))
         {
-            _logger?.LogError("Elevated helper binary not found at {Path}", exePath);
+            _logger?.LogError("Permission helper was not found at {Path}", exePath);
             errorResult = new FirewallApplyResult(
                 Success: false,
                 ActiveProfile: BlockingProfile.AllowAll,
@@ -168,13 +168,13 @@ public sealed class ElevatedWorkerClient : IElevatedWorkerClient
 
         try
         {
-            _logger?.LogInformation("Spawning elevated worker: {Path} {Args}", exePath, startInfo.Arguments);
+            _logger?.LogDebug("Starting permission helper...");
             Process.Start(startInfo);
             return true;
         }
         catch (Win32Exception win32Ex) when (win32Ex.NativeErrorCode == 1223) // ERROR_CANCELLED (User clicked 'No')
         {
-            _logger?.LogInformation("User denied UAC prompt when spawning worker.");
+            _logger?.LogInformation("Administrator permission was canceled. No changes were made.");
             errorResult = new FirewallApplyResult(
                 Success: false,
                 ActiveProfile: BlockingProfile.AllowAll,
@@ -186,7 +186,7 @@ public sealed class ElevatedWorkerClient : IElevatedWorkerClient
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Failed to launch elevated worker.");
+            _logger?.LogError(ex, "Failed to start permission helper.");
             errorResult = new FirewallApplyResult(
                 Success: false,
                 ActiveProfile: BlockingProfile.AllowAll,

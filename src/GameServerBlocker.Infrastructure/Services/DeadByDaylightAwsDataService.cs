@@ -66,7 +66,7 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
                 return _cachedFeed;
             }
 
-            _logger?.LogInformation("Fetching live AWS EC2 IP range configuration from AWS endpoint...");
+            _logger?.LogInformation("Downloading latest Dead by Daylight server data...");
 
             try
             {
@@ -82,8 +82,7 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
                 var parsed = await ParseAwsIpRangesStreamAsync(stream, cancellationToken);
 
                 _cachedFeed = parsed;
-                _logger?.LogInformation("Successfully parsed AWS EC2 feed: {Count} prefixes, syncToken {Token}",
-                    parsed.Prefixes.Count, parsed.SyncToken);
+                _logger?.LogInformation("Dead by Daylight server data updated ({Count} server ranges loaded).", parsed.Prefixes.Count);
 
                 return parsed;
             }
@@ -91,11 +90,11 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
             {
                 if (_cachedFeed != null)
                 {
-                    _logger?.LogWarning(ex, "Failed to refresh AWS feed. Returning existing cached feed.");
+                    _logger?.LogWarning(ex, "Could not update server data. Using saved server data.");
                     return _cachedFeed;
                 }
 
-                _logger?.LogWarning(ex, "Failed to fetch live AWS feed. Using embedded fallback ranges.");
+                _logger?.LogWarning(ex, "Could not reach server data endpoint. Using offline backup data.");
                 var fallbackFeed = CreateFallbackFeed();
                 _cachedFeed = fallbackFeed;
                 return fallbackFeed;

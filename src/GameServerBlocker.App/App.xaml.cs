@@ -72,7 +72,7 @@ public partial class App : Application
         Services = serviceCollection.BuildServiceProvider();
 
         var logger = Services.GetRequiredService<ILoggerFactory>().CreateLogger<App>();
-        logger.LogInformation("GameServer Blocker application initialized with args: {Args}", string.Join(" ", e.Args));
+        logger.LogInformation("Application started.");
 
         bool startMinimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase) ||
                                              a.Equals("-minimized", StringComparison.OrdinalIgnoreCase) ||
@@ -84,7 +84,7 @@ public partial class App : Application
             mainWindow.WindowState = WindowState.Minimized;
             mainWindow.ShowInTaskbar = false;
             mainWindow.Visibility = Visibility.Hidden;
-            logger.LogInformation("Application started minimized to system tray.");
+            logger.LogInformation("Application started in the system tray.");
         }
         else
         {

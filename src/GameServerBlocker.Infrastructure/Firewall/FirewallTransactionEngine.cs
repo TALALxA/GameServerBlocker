@@ -50,7 +50,7 @@ public sealed class FirewallTransactionEngine
             // 1. Short-circuit check: compare target IPNetworks with installed enabled rules
             if (IsAlreadyUpToDate(existingRules, profile, targetPrefixes, programPath))
             {
-                _logger?.LogInformation("Firewall rules for profile {Profile} are already up to date.", profile);
+                _logger?.LogInformation("Server settings for {Profile} are already up to date.", profile);
                 return new FirewallApplyResult(
                     Success: true,
                     ActiveProfile: profile,
@@ -64,7 +64,7 @@ public sealed class FirewallTransactionEngine
 
             // 3. Build replacement rule specifications (created disabled initially)
             var newSpecs = FirewallRuleChunker.CreateRuleSpecs(profile, genId, programPath, targetPrefixes);
-            _logger?.LogInformation("Generated {Count} replacement rule specs for generation {GenId}.", newSpecs.Count, genId);
+            _logger?.LogDebug("Prepared {Count} server rules to apply.", newSpecs.Count);
 
             var createdRuleNames = new List<string>();
 
@@ -118,9 +118,7 @@ public sealed class FirewallTransactionEngine
                     }
                 }
 
-                _logger?.LogInformation(
-                    "Successfully swapped generation {GenId} for profile {Profile}. Created {Created}, Deleted {Deleted}.",
-                    genId, profile, newSpecs.Count, deletedCount);
+                _logger?.LogInformation("Server settings applied successfully ({Count} rules active).", newSpecs.Count);
 
                 return new FirewallApplyResult(
                     Success: true,
@@ -131,7 +129,7 @@ public sealed class FirewallTransactionEngine
             }
             catch (Exception ex)
             {
-                _logger?.LogError(ex, "Failure during rule generation swap for {GenId}. Rolling back newly created rules.", genId);
+                _logger?.LogError(ex, "Failed to apply server settings. Restoring previous settings.");
 
                 // Rollback: purge newly created rules
                 foreach (var name in createdRuleNames)
@@ -151,7 +149,7 @@ public sealed class FirewallTransactionEngine
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Unexpected error in ApplyProfile.");
+            _logger?.LogError(ex, "Failed to apply server settings.");
             return new FirewallApplyResult(
                 Success: false,
                 ActiveProfile: DetectCurrentProfile(),
@@ -194,7 +192,7 @@ public sealed class FirewallTransactionEngine
                 }
             }
 
-            _logger?.LogInformation("Cleared {Count} firewall rules for program {Program}. All servers allowed.", deleted, programPath ?? "all");
+            _logger?.LogInformation("Removed server blocking rules. All servers are now allowed.");
             return new FirewallApplyResult(
                 Success: true,
                 ActiveProfile: BlockingProfile.AllowAll,
@@ -204,7 +202,7 @@ public sealed class FirewallTransactionEngine
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Error clearing firewall rules for program {Program}.", programPath ?? "all");
+            _logger?.LogError(ex, "Failed to remove server blocking rules.");
             return new FirewallApplyResult(
                 Success: false,
                 ActiveProfile: DetectCurrentProfile(programPath),
@@ -235,7 +233,7 @@ public sealed class FirewallTransactionEngine
             // 1. Delete all disabled rules (incomplete creation)
             foreach (var rule in rules.Where(r => !r.Enabled))
             {
-                _logger?.LogWarning("Cleaning orphaned disabled rule on startup: {Name}", rule.Name);
+                _logger?.LogDebug("Cleaned up incomplete rule from previous session: {Name}", rule.Name);
                 _adapter.RemoveRule(rule.Name);
             }
 
@@ -252,15 +250,14 @@ public sealed class FirewallTransactionEngine
                 var activeGen = generations.Last().Key;
                 foreach (var oldRule in remaining.Where(r => r.Metadata?.GenerationId != activeGen))
                 {
-                    _logger?.LogWarning("Cleaning stale generation {Gen} rule on startup: {Name}",
-                        oldRule.Metadata?.GenerationId, oldRule.Name);
+                    _logger?.LogDebug("Cleaned up outdated rule: {Name}", oldRule.Name);
                     _adapter.RemoveRule(oldRule.Name);
                 }
             }
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Error reconciling startup firewall state.");
+            _logger?.LogError(ex, "Failed to clean up startup firewall rules.");
         }
     }
 

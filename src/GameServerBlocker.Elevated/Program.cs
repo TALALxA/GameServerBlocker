@@ -32,7 +32,7 @@ public static class Program
         var serviceProvider = services.BuildServiceProvider();
 
         var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("GameServerBlocker.Elevated");
-        logger.LogInformation("GameServerBlocker.Elevated worker started with administrator privileges. Args: {Args}", string.Join(" ", args));
+        logger.LogInformation("Administrator helper started.");
 
         // 3. Command-line flags
         if (args.Length > 0 && args[0].Equals("--ping", StringComparison.OrdinalIgnoreCase))
@@ -52,7 +52,7 @@ public static class Program
             var adapter = serviceProvider.GetRequiredService<IFirewallPolicyAdapter>();
             var engine = new FirewallTransactionEngine(adapter, serviceProvider.GetService<ILogger<FirewallTransactionEngine>>());
             var result = engine.ClearAllRules();
-            logger.LogInformation("Clear-all executed directly. Success={Success}, Deleted={Deleted}", result.Success, result.RulesDeleted);
+            logger.LogInformation("All servers allowed.");
             Console.WriteLine($"CLEARED:{result.RulesDeleted}");
             return result.Success ? 0 : 1;
         }
@@ -62,13 +62,13 @@ public static class Program
             var adapter = serviceProvider.GetRequiredService<IFirewallPolicyAdapter>();
             var engine = new FirewallTransactionEngine(adapter, serviceProvider.GetService<ILogger<FirewallTransactionEngine>>());
             engine.ReconcileStartupState();
-            logger.LogInformation("Reconcile executed directly.");
+            logger.LogInformation("Firewall rules verified.");
             Console.WriteLine("RECONCILED");
             return 0;
         }
 
         // 4. Run Named Pipe IPC Server with ACL allowing unelevated client access
-        logger.LogInformation("Awaiting IPC connection on pipe {Pipe}...", ElevatedWorkerClient.PipeName);
+        logger.LogDebug("Waiting for request...");
 
         try
         {
@@ -119,18 +119,18 @@ public static class Program
             var requestLine = await reader.ReadLineAsync(cts.Token);
             if (string.IsNullOrWhiteSpace(requestLine))
             {
-                logger.LogWarning("Received empty request line.");
+                logger.LogWarning("Received empty request.");
                 return 1;
             }
 
             var request = JsonSerializer.Deserialize<IpcRequest>(requestLine);
             if (request == null)
             {
-                logger.LogWarning("Failed to deserialize IPC request.");
+                logger.LogWarning("Received invalid request.");
                 return 1;
             }
 
-            logger.LogInformation("Processing command {Command} for profile {Profile}", request.Command, request.Profile);
+            logger.LogInformation("Applying server settings ({Profile})...", request.Profile);
 
             var adapter = serviceProvider.GetRequiredService<IFirewallPolicyAdapter>();
             var engine = new FirewallTransactionEngine(adapter, serviceProvider.GetService<ILogger<FirewallTransactionEngine>>());
@@ -191,18 +191,18 @@ public static class Program
 
             var responseJson = JsonSerializer.Serialize(response);
             await writer.WriteLineAsync(responseJson.AsMemory(), cts.Token);
-            logger.LogInformation("IPC transaction completed with result Success={Success}", response.Success);
+            logger.LogInformation(response.Success ? "Server settings applied successfully." : "Failed to apply server settings.");
 
             return response.Success ? 0 : 1;
         }
         catch (OperationCanceledException)
         {
-            logger.LogWarning("Named pipe connection timed out waiting for client.");
+            logger.LogWarning("Connection timed out waiting for application.");
             return 2;
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Error processing IPC transaction.");
+            logger.LogError(ex, "Failed to apply server settings.");
             return 1;
         }
     }

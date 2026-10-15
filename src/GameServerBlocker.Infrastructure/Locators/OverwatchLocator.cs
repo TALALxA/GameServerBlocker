@@ -39,7 +39,7 @@ public sealed class OverwatchLocator : IOverwatchLocator, IGameLocator
                 var fullPath = Path.GetFullPath(path);
                 if (seenPaths.Add(fullPath))
                 {
-                    _logger?.LogInformation("Discovered Overwatch via {Source}: {Path}", source, fullPath);
+                    _logger?.LogInformation("Found Overwatch 2 installation at {Path}", fullPath);
                     discovered.Add(new OverwatchInstallation(fullPath, source, displayName, Exists: true));
                 }
             }

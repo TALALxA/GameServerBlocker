@@ -35,7 +35,7 @@ public sealed class DeadlockLocator : IGameLocator
                 var fullPath = Path.GetFullPath(path);
                 if (seenPaths.Add(fullPath))
                 {
-                    _logger?.LogInformation("Discovered Deadlock via {Source}: {Path}", source, fullPath);
+                    _logger?.LogInformation("Found Deadlock installation at {Path}", fullPath);
                     discovered.Add(new GameInstallation(fullPath, source, displayName, Exists: true));
                 }
             }

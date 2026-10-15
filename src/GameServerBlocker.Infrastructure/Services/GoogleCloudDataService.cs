@@ -54,12 +54,11 @@ public sealed class GoogleCloudDataService : ICloudDataService
         {
             if (!forceRefresh && _cachedFeed != null)
             {
-                _logger?.LogDebug("Returning cached Google Cloud prefixes ({Count} prefixes, token {Token}).",
-                    _cachedFeed.Prefixes.Count, _cachedFeed.SyncToken);
+                _logger?.LogDebug("Using cached Overwatch 2 server data ({Count} server ranges).", _cachedFeed.Prefixes.Count);
                 return _cachedFeed.Prefixes;
             }
 
-            _logger?.LogInformation("Fetching fresh Google Cloud server data from {Url} directly into memory...", CloudFeedUrl);
+            _logger?.LogInformation("Downloading latest Overwatch 2 server data...");
 
             using var request = new HttpRequestMessage(HttpMethod.Get, CloudFeedUrl);
             request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
@@ -90,15 +89,13 @@ public sealed class GoogleCloudDataService : ICloudDataService
             var parsedFeed = CloudFeedParser.ParseAndValidate(jsonBytes, DateTimeOffset.UtcNow);
 
             _cachedFeed = parsedFeed;
-            _logger?.LogInformation(
-                "Successfully validated Google Cloud feed. SyncToken: {Token}, Created: {Created}, Prefixes: {Count}",
-                parsedFeed.SyncToken, parsedFeed.CreationTime, parsedFeed.Prefixes.Count);
+            _logger?.LogInformation("Overwatch 2 server data updated ({Count} server ranges loaded).", parsedFeed.Prefixes.Count);
 
             return parsedFeed.Prefixes;
         }
         catch (Exception ex) when (ex is not CloudFeedValidationException && ex is not OperationCanceledException)
         {
-            _logger?.LogError(ex, "Failed to download Google Cloud server range data from {Url}.", CloudFeedUrl);
+            _logger?.LogError(ex, "Failed to download Overwatch 2 server data.");
             throw new CloudFeedValidationException($"Network failure retrieving Google Cloud server data: {ex.Message}", ex);
         }
         finally
@@ -117,9 +114,7 @@ public sealed class GoogleCloudDataService : ICloudDataService
         var allPrefixes = await GetPrefixesAsync(forceRefresh: false, cancellationToken);
         var filtered = ScopeClassifier.FilterPrefixes(allPrefixes, profile);
 
-        _logger?.LogInformation(
-            "Profile {Profile} matched {MatchCount} prefixes (from {TotalCount} total Google Cloud prefixes).",
-            profile, filtered.Count, allPrefixes.Count);
+        _logger?.LogInformation("Selected {MatchCount} servers to block for {Profile}.", filtered.Count, profile);
 
         return filtered;
     }

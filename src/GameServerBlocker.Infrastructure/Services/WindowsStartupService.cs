@@ -47,7 +47,7 @@ public sealed class WindowsStartupService : IStartupService
                 // 0x02 indicates enabled.
                 if ((approvedBytes[0] & 1) != 0)
                 {
-                    _logger?.LogDebug("GameServerBlocker is registered in HKCU Run but disabled in Task Manager (StartupApproved byte: 0x{Byte:X2}).", approvedBytes[0]);
+                    _logger?.LogDebug("Start with Windows is disabled in Task Manager.");
                     return false;
                 }
             }
@@ -56,7 +56,7 @@ public sealed class WindowsStartupService : IStartupService
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Failed to read Windows startup registry key.");
+            _logger?.LogWarning(ex, "Could not check Windows startup status.");
             return false;
         }
     }
@@ -74,7 +74,7 @@ public sealed class WindowsStartupService : IStartupService
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Failed to read HKCU Run registry key.");
+            _logger?.LogWarning(ex, "Could not check Windows startup status.");
             return false;
         }
     }
@@ -101,7 +101,7 @@ public sealed class WindowsStartupService : IStartupService
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Failed to read StartupApproved registry key.");
+            _logger?.LogWarning(ex, "Could not check Task Manager startup status.");
             return false;
         }
     }
@@ -117,7 +117,7 @@ public sealed class WindowsStartupService : IStartupService
             using var key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, writable: true);
             if (key == null)
             {
-                _logger?.LogWarning("Unable to open HKCU Run registry key for writing.");
+                _logger?.LogWarning("Cannot modify Windows startup settings.");
                 return false;
             }
 
@@ -138,7 +138,7 @@ public sealed class WindowsStartupService : IStartupService
 
                 if (string.IsNullOrWhiteSpace(exePath))
                 {
-                    _logger?.LogError("Unable to resolve process executable path for startup registration.");
+                    _logger?.LogError("Application path not found for startup registration.");
                     return false;
                 }
 
@@ -147,7 +147,7 @@ public sealed class WindowsStartupService : IStartupService
                     : $"\"{exePath}\"";
 
                 key.SetValue(RunValueName, command, RegistryValueKind.String);
-                _logger?.LogInformation("Registered GameServerBlocker in HKCU Run: {Command}", command);
+                _logger?.LogInformation("Enabled start with Windows.");
 
                 // Update Task Manager StartupApproved entry to Enabled (0x02)
                 try
@@ -164,29 +164,29 @@ public sealed class WindowsStartupService : IStartupService
                         {
                             approvedKey.SetValue(RunValueName, CanonicalEnabledBytes, RegistryValueKind.Binary);
                         }
-                        _logger?.LogInformation("Synchronized Task Manager StartupApproved entry to Enabled.");
+                        _logger?.LogDebug("Updated Task Manager startup status.");
                     }
                 }
                 catch (Exception ex)
                 {
-                    _logger?.LogWarning(ex, "Failed to update StartupApproved registry entry.");
+                    _logger?.LogWarning(ex, "Could not update Task Manager startup status.");
                 }
             }
             else
             {
                 key.DeleteValue(RunValueName, throwOnMissingValue: false);
-                _logger?.LogInformation("Removed GameServerBlocker from HKCU Run.");
+                _logger?.LogInformation("Disabled start with Windows.");
 
                 // Clean up StartupApproved entry to prevent orphaned Task Manager entries
                 try
                 {
                     using var approvedKey = Registry.CurrentUser.OpenSubKey(StartupApprovedRegistryKey, writable: true);
                     approvedKey?.DeleteValue(RunValueName, throwOnMissingValue: false);
-                    _logger?.LogInformation("Cleaned up Task Manager StartupApproved entry.");
+                    _logger?.LogDebug("Cleaned up Task Manager startup entry.");
                 }
                 catch (Exception ex)
                 {
-                    _logger?.LogWarning(ex, "Failed to clean up StartupApproved registry entry.");
+                    _logger?.LogWarning(ex, "Could not clean up Task Manager startup entry.");
                 }
             }
 
@@ -194,7 +194,7 @@ public sealed class WindowsStartupService : IStartupService
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Failed to update Windows startup registry key.");
+            _logger?.LogError(ex, "Failed to update Windows startup setting.");
             return false;
         }
     }

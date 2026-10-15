@@ -38,7 +38,7 @@ public sealed class FirewallService : IFirewallService
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Failed to enumerate Windows Firewall rules.");
+            _logger?.LogWarning(ex, "Could not check firewall rules.");
             IReadOnlyList<InstalledRuleInfo> empty = Array.Empty<InstalledRuleInfo>();
             return Task.FromResult(empty);
         }
@@ -59,7 +59,7 @@ public sealed class FirewallService : IFirewallService
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Failed to detect active profile from firewall for program {Program}.", programPath ?? "all");
+            _logger?.LogWarning(ex, "Could not detect active server rules.");
             return Task.FromResult(BlockingProfile.AllowAll);
         }
     }
@@ -75,11 +75,11 @@ public sealed class FirewallService : IFirewallService
     {
         if (_adapter.IsElevated)
         {
-            _logger?.LogInformation("Applying profile {Profile} directly (process is already elevated).", profile);
+            _logger?.LogInformation("Applying server settings ({Profile})...", profile);
             return _engine.ApplyProfile(profile, targetPrefixes, overwatchExecutablePath);
         }
 
-        _logger?.LogInformation("Delegating profile apply {Profile} to elevated helper.", profile);
+        _logger?.LogInformation("Requesting permission to apply server settings ({Profile})...", profile);
         var ruleSpecs = FirewallRuleChunker.CreateRuleSpecs(profile, "ipc", overwatchExecutablePath, targetPrefixes);
         return await _workerClient.ExecuteFirewallTransactionAsync(profile, ruleSpecs, string.Empty, cancellationToken);
     }
@@ -97,11 +97,11 @@ public sealed class FirewallService : IFirewallService
     {
         if (_adapter.IsElevated)
         {
-            _logger?.LogInformation("Clearing rules directly for {Program} (process is already elevated).", programPath ?? "all");
+            _logger?.LogInformation("Allowing all servers...");
             return _engine.ClearRulesForProgram(programPath);
         }
 
-        _logger?.LogInformation("Delegating AllowAllServers for {Program} to elevated helper.", programPath ?? "all");
+        _logger?.LogInformation("Requesting permission to allow all servers...");
         return await _workerClient.ExecuteCleanupAsync(programPath, cancellationToken);
     }
 
@@ -128,13 +128,13 @@ public sealed class FirewallService : IFirewallService
 
             if (hasDisabledRules || hasMultipleGenerations)
             {
-                _logger?.LogInformation("Detected orphaned or conflicting firewall rules on launch. Invoking elevated reconciliation.");
+                _logger?.LogInformation("Detected outdated rules from previous session. Cleaning up...");
                 await _workerClient.ExecuteReconcileAsync(cancellationToken);
             }
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Could not check or reconcile startup firewall rules.");
+            _logger?.LogWarning(ex, "Could not clean up previous session rules.");
         }
     }
 }

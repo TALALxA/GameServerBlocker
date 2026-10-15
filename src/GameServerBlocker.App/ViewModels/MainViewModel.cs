@@ -331,7 +331,7 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            _logger?.LogInformation("Initializing application state...");
+            _logger?.LogInformation("Initializing application...");
 
             IsSettingsViewActive = false;
 
@@ -379,14 +379,14 @@ public partial class MainViewModel : ObservableObject
                     }
                     catch (Exception ex)
                     {
-                        _logger?.LogDebug(ex, "Background staleness check completed with exception.");
+                        _logger?.LogDebug(ex, "Server update check skipped.");
                     }
                 }, CancellationToken.None);
             }
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Failed to initialize application state.");
+            _logger?.LogError(ex, "Failed to initialize application.");
             ShowError("Failed to initialize application state. Please check logs for details.");
         }
     }
@@ -459,7 +459,7 @@ public partial class MainViewModel : ObservableObject
                 }
                 catch (Exception ex)
                 {
-                    _logger?.LogDebug(ex, "Background staleness check completed with exception.");
+                    _logger?.LogDebug(ex, "Server update check skipped.");
                 }
             }, CancellationToken.None);
         }
@@ -702,7 +702,7 @@ public partial class MainViewModel : ObservableObject
             if (targetProfile == BlockingProfile.AllowAll)
             {
                 ProgressMessage = "Applying settings...";
-                _logger?.LogInformation("Removing firewall blocking rules for {Game}...", SelectedGame.DisplayName);
+                _logger?.LogInformation("Allowing all servers for {Game}...", SelectedGame.DisplayName);
 
                 var result = await _firewallService.AllowAllServersAsync(GameExecutablePath, cancellationToken);
                 HandleApplyResult(result, targetProfile);
@@ -716,7 +716,7 @@ public partial class MainViewModel : ObservableObject
                 }
 
                 ProgressMessage = "Retrieving server information...";
-                _logger?.LogInformation("Retrieving server information for {Game} profile {Profile}...", SelectedGame.DisplayName, targetProfile);
+                _logger?.LogInformation("Loading server data for {Game} ({Profile})...", SelectedGame.DisplayName, targetProfile);
 
                 IReadOnlyList<CloudPrefix> targetPrefixes;
                 try
@@ -725,7 +725,7 @@ public partial class MainViewModel : ObservableObject
                 }
                 catch (Exception ex)
                 {
-                    _logger?.LogError(ex, "Failed to retrieve server information for {Game}.", SelectedGame.DisplayName);
+                    _logger?.LogError(ex, "Failed to load server data for {Game}.", SelectedGame.DisplayName);
                     ShowError("Couldn't update server information. Please check your Internet connection and try again. No changes were made.");
                     return;
                 }
@@ -734,7 +734,7 @@ public partial class MainViewModel : ObservableObject
                 await Task.Delay(50, cancellationToken); // brief visual yield for UI smoothness
 
                 ProgressMessage = "Applying settings...";
-                _logger?.LogInformation("Applying firewall rules for {Game} profile {Profile}...", SelectedGame.DisplayName, targetProfile);
+                _logger?.LogInformation("Applying server settings for {Game} ({Profile})...", SelectedGame.DisplayName, targetProfile);
 
                 var result = await _firewallService.ApplyProfileAsync(
                     targetProfile,
@@ -747,7 +747,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Unexpected error applying server settings for {Game}.", SelectedGame.DisplayName);
+            _logger?.LogError(ex, "Failed to apply server settings for {Game}.", SelectedGame.DisplayName);
             ShowError($"Couldn't update {SelectedGame.DisplayName}'s server settings. Your previous settings have been preserved.");
         }
         finally
@@ -915,7 +915,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _logger?.LogDebug(ex, "Staleness check skipped due to error.");
+            _logger?.LogDebug(ex, "Server update check skipped.");
         }
     }
 
@@ -976,7 +976,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Failed to open logs directory.");
+            _logger?.LogError(ex, "Failed to open logs folder.");
         }
     }
 

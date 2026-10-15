@@ -36,7 +36,7 @@ public sealed class DeadByDaylightLocator : IGameLocator
                 var fullPath = Path.GetFullPath(path);
                 if (seenPaths.Add(fullPath))
                 {
-                    _logger?.LogInformation("Discovered Dead by Daylight via {Source}: {Path}", source, fullPath);
+                    _logger?.LogInformation("Found Dead by Daylight installation at {Path}", fullPath);
                     discovered.Add(new GameInstallation(fullPath, source, displayName, Exists: true));
                 }
             }
