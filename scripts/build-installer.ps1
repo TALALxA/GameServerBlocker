@@ -36,7 +36,7 @@ if (-not $SkipTests) {
 
 # 2. Check and terminate any running instance of GameServerBlocker
 Write-Host "`n[2/4] Ensuring no running processes before publishing..." -ForegroundColor Yellow
-$running = Get-Process -Name "GameServerBlocker", "GameServerBlocker.Elevated" -ErrorAction SilentlyContinue
+$running = Get-Process -Name "GameServerBlocker", "GameServerBlocker.Elevated", "GameServer Blocker*" -ErrorAction SilentlyContinue
 if ($running) {
     Write-Host "Stopping running GameServer Blocker process..." -ForegroundColor DarkYellow
     $running | Stop-Process -Force

@@ -5,15 +5,17 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
 - Supported Games:
   - Overwatch 2 (Google Cloud regional server infrastructure)
   - Deadlock (Valve Steam Datagram Relay / SDR server network)
+  - Dead by Daylight (Amazon Web Services / AWS dedicated server infrastructure)
 - Target Audience: Gamers seeking optimal ping and match quality without needing network engineering or firewall expertise.
 - Author & Publisher: TALAL
 - Target OS: Windows 10 (64-bit) and Windows 11 (64-bit)
 - Framework: .NET 10 LTS (self-contained, standalone deployment)
 - Architecture: Unelevated WPF MVVM client (asInvoker) + on-demand elevated worker process
+- Repository: https://github.com/TALALxA/GameServerBlocker
 
 ## 2. Core Operational Invariants
 1. Server Selection Only: The application influences match-server routing only. It NEVER blocks game account authentication, login, friends list, matchmaking queues, Steam infrastructure, or Battle.net services.
-2. Targeted Rules: Firewall rules target specific game executables (Overwatch.exe, project8.exe) and never apply system-wide network blocks.
+2. Targeted Rules: Firewall rules target specific game executables (Overwatch.exe, project8.exe, DeadByDaylight.exe) and never apply system-wide network blocks.
 3. Transactional Safety: Firewall rules use generation-tagged atomic replacement (create disabled -> verify -> enable -> remove old generation).
 4. Zero Developer Jargon in UI: All user-facing views present intuitive plain-English options (e.g., "Allow All Servers", "Block Middle East", "Europe Only"). Technical concepts (CIDR, IPv4/IPv6 subnets, generation IDs, sync tokens) are handled entirely behind the scenes.
 5. Pure ASCII Encoding: All project files (.cs, .xaml, .json, .md) are 100% ASCII-compliant.
@@ -36,7 +38,7 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
   - Block Outside Europe (all regional scopes outside europe-* and global)
 
 ### Deadlock
-- Executable: project8.exe
+- Executable: project8.exe / deadlock.exe
 - Detection: Extended detection chain:
   1. Saved custom executable path in settings
   2. Currently running process
@@ -50,6 +52,22 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
   - Block Asia (Asian SDR clusters)
   - Block Outside Europe (Non-European SDR clusters)
 
+### Dead by Daylight
+- Executable: DeadByDaylight.exe
+- Detection: Extended detection chain:
+  1. Saved custom executable path in settings
+  2. Currently running process
+  3. Steam libraryfolders.vdf parser (Steam AppId 381210)
+  4. Epic Games installation manifests
+  5. Default common install directories
+  6. User manual file browse
+- Server Data Feed: Amazon Web Services (AWS) public IP ranges retrieved dynamically via HTTPS.
+- Profiles:
+  - Allow All Servers (no blocking)
+  - Block Middle East (me-* regional scopes)
+  - Block Asia (ap-* regional scopes)
+  - Block Outside Europe (all non-eu AWS clusters)
+
 ## 4. Application Architecture
 ### Solution Structure
 - GameServerBlocker.sln
@@ -57,7 +75,7 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
   - src/GameServerBlocker.Infrastructure: Windows Firewall COM adapter (INetFwPolicy2), HTTP data services, game locators, settings storage, file logging, and Windows startup registry service.
   - src/GameServerBlocker.Elevated: On-demand elevated IPC worker executable running with requireAdministrator to execute firewall modifications without restarting the main app.
   - src/GameServerBlocker.App: Modern WPF MVVM client using CommunityToolkit.Mvvm, custom dark title bar, system tray manager, and settings views.
-  - tests/GameServerBlocker.Core.Tests: Comprehensive xUnit test suite (172 unit tests, 100% passing).
+  - tests/GameServerBlocker.Core.Tests: Comprehensive xUnit test suite (315 unit tests, 100% passing).
 
 ### Windows Firewall COM & Elevated IPC
 - COM Interop: Directly interfaces with INetFwPolicy2 and INetFwRule for high-performance rule management (< 30 ms per operation).
@@ -84,36 +102,27 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
 ## 7. User Interface & Presentation
 - Custom Title Bar: Standard OS title bars are disabled across all windows. Custom 36px dark title bar (#141722) with immersive dark mode chrome, caption buttons (Minimize, Maximize/Restore, Close), and draggable caption area.
 - Main Window:
-  - Left navigation rail with official game emblems (Overwatch 2, Deadlock).
+  - Left navigation rail with official game emblems (Overwatch 2, Deadlock, Dead by Daylight).
   - Selected game header with active status badge.
-  - 4 mutually exclusive profile cards (Allow All, Block Middle East, Block Asia, Block Outside Europe).
-  - Game executable path card with automatic detection status and "Change..." browse button.
+  - Server Regions table with checkbox selection, region name, location tags, and Allowed/BLOCKED status badges.
+  - Matchmaking guidance tip sub-text in tip accent blue.
+  - Game executable path card with automatic detection status and "Browse..." button.
   - Primary "Apply Settings" button with busy indicator and error feedback.
-- Settings Window:
-  - Minimal 2-tab hub:
-    - General: Startup with Windows toggles, Minimize to tray on close toggle, and Application Logs (with disk path displayed and "Open Logs" button).
-    - Status: Server blocker current filter and game server list status.
-  - Jargon-free: No complex technical metrics (CIDR, subnet numbers, sync tokens, etc.).
+- Settings View:
+  - Unified toggle button in custom title bar utility area ([Settings] / [Back]) providing instant navigation.
+  - Card-based sections:
+    - Startup: Start with Windows and start minimized checkboxes.
+    - System Tray: Minimize to tray on close with clear explanation.
+    - Application Logs: Log folder path on disk with "Open Logs" and "Copy" buttons.
 
 ## 8. Logging & Diagnostics
 - Log Location: %LOCALAPPDATA%\GameServerBlocker\Logs\
-- Retention Policy: Rolling file logging with 1 MB per file and a maximum of 10 archived log files (10 MB absolute maximum disk usage).
-- Startup Reconciliation: Automatically checks on boot whether active firewall rules match settings, restoring or cleaning rules as needed.
+- Retention Policy: Rolling file logging with automatic cleanup after 3 days or 5 MB maximum size.
+- Clean Operational Logging: Pure transient view events (such as game tab switching) are suppressed from log output to keep troubleshooting logs clean and actionable.
 
-## 9. Current Status & Next Milestones
-- Completed:
-  - Stage 0: Live Overwatch gameplay validation & COM suite feasibility (PASSED)
-  - Core & Infrastructure data pipelines for Overwatch and Deadlock
-  - Windows Firewall COM adapter and elevated IPC helper
-  - Modern WPF MVVM user interface with official extracted game emblems
-  - System Tray integration with dark context menu
-  - "Start with Windows" feature with --minimized background launch
-  - Single-Instance enforcement with window restore broadcast
-  - Minimal, generic Settings hub with direct log directory path display
-  - 172 / 172 unit tests passing (0 failures, 0 warnings)
-  - 100% pure ASCII compliance verified
-- Remaining Release Milestone:
-  - Windows Installer & Clean Uninstaller (Inno Setup / WiX)
-    - Full firewall rule cleanup upon uninstallation
-    - Desktop & Start Menu shortcuts
-    - Release packaging and publisher branding (TALAL)
+## 9. Current Status
+- Version: v1.0.0
+- Build: Release
+- Test Suite: 315 / 315 unit tests passing (0 failures, 0 warnings)
+- Encoding: 100% pure ASCII verified
+- Installer: Inno Setup 6 standalone executable package with custom uninstall options and clean firewall restoration
