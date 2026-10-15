@@ -36,10 +36,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "startwithwindows"; Description: "Start GameServer Blocker with Windows (minimized to tray)"; Flags: unchecked
 
-[Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "GameServerBlocker"; ValueData: """{app}\{#MyAppExeName}"" --minimized"; Flags: uninsdeletevalue; Tasks: startwithwindows
+; Note: "Start with Windows" is intentionally not an installer task. The installer runs elevated
+; (possibly as a different admin account), so writing to HKCU here could target the wrong user.
+; The application's Settings toggle owns the startup entry and always writes the real user's hive.
 
 [Files]
 Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -229,6 +229,83 @@ begin
   end;
 end;
 
+const
+  RunKeyPath = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  StartupApprovedKeyPath = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
+  ShellFoldersKeyPath = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders';
+  StartupValueName = 'GameServerBlocker';
+
+function IsUserProfileSid(const Sid: String): Boolean;
+begin
+  // Local/domain accounts (S-1-5-21-*) and Microsoft/Azure AD accounts (S-1-12-1-*); skip *_Classes hives
+  Result := ((Pos('S-1-5-21-', Sid) = 1) or (Pos('S-1-12-1-', Sid) = 1))
+            and (Pos('_Classes', Sid) = 0);
+end;
+
+procedure RemoveStartupEntriesForAllUsers();
+var
+  Sids: TArrayOfString;
+  I: Integer;
+begin
+  // The uninstaller may be elevated as a different account than the real user, so HKCU is not reliable.
+  // Remove the startup values from every loaded user hive (best effort; missing values are ignored).
+  if RegGetSubkeyNames(HKU, '', Sids) then
+  begin
+    for I := 0 to GetArrayLength(Sids) - 1 do
+    begin
+      if IsUserProfileSid(Sids[I]) then
+      begin
+        RegDeleteValue(HKU, Sids[I] + '\' + RunKeyPath, StartupValueName);
+        RegDeleteValue(HKU, Sids[I] + '\' + StartupApprovedKeyPath, StartupValueName);
+      end;
+    end;
+  end;
+end;
+
+function GetInteractiveUserSid(): String;
+var
+  TempFile, Params: String;
+  ResultCode: Integer;
+  Output: AnsiString;
+begin
+  // Finds the account that owns Explorer in this logon session, i.e. the user who started the uninstall.
+  Result := '';
+  TempFile := ExpandConstant('{tmp}\gsb_interactive_user.txt');
+  DeleteFile(TempFile);
+
+  Params := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' +
+    '$s=(Get-Process -Id $PID).SessionId; ' +
+    '$e=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq ''explorer.exe'' -and $_.SessionId -eq $s } | Select-Object -First 1; ' +
+    'if ($e) { (Invoke-CimMethod -InputObject $e -MethodName GetOwnerSid).Sid | Out-File -Encoding ascii -FilePath ''' + TempFile + ''' }"';
+
+  if Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    if LoadStringFromFile(TempFile, Output) then
+      Result := Trim(String(Output));
+  end;
+
+  DeleteFile(TempFile);
+end;
+
+function GetTargetUserDataDir(): String;
+var
+  Sid, LocalAppData: String;
+begin
+  LocalAppData := '';
+  Sid := GetInteractiveUserSid();
+  if (Sid <> '') and IsUserProfileSid(Sid) then
+  begin
+    if not RegQueryStringValue(HKU, Sid + '\' + ShellFoldersKeyPath, 'Local AppData', LocalAppData) then
+      LocalAppData := '';
+  end;
+
+  // Fall back to the elevated account's profile (correct when the user is their own admin)
+  if LocalAppData = '' then
+    LocalAppData := ExpandConstant('{localappdata}');
+
+  Result := AddBackslash(LocalAppData) + 'GameServerBlocker';
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ResultCode: Integer;
@@ -260,14 +337,13 @@ begin
     // Ensure processes are definitely terminated after uninstall
     StopRunningGameServerBlocker();
 
-    // Clean HKCU startup run and Task Manager StartupApproved entries
-    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'GameServerBlocker');
-    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'GameServerBlocker');
+    // Clean startup Run and Task Manager StartupApproved entries for every loaded user
+    RemoveStartupEntriesForAllUsers();
 
-    // After files are removed, wipe user data if requested
+    // After files are removed, wipe the uninstalling user's data if requested
     if DeleteUserData then
     begin
-      DataDir := ExpandConstant('{localappdata}\GameServerBlocker');
+      DataDir := GetTargetUserDataDir();
       if DirExists(DataDir) then
       begin
         DelTree(DataDir, True, True, True);

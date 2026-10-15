@@ -79,6 +79,8 @@ CRITICAL: Every window in this application (both existing windows and any new wi
 - Windows Startup: Registered in HKCU\Software\Microsoft\Windows\CurrentVersion\Run under "GameServerBlocker".
   - Launches with --minimized flag to boot quietly into the system tray.
   - Requires standard user privileges (no UAC prompt on Windows boot).
+  - Owned exclusively by the in-app Settings toggle. The installer runs elevated (possibly as a different admin account) and must NOT create the startup entry.
+  - The uninstaller removes the startup values from every loaded user hive (HKEY_USERS) and deletes logs/settings only for the interactive user who started the uninstall.
 - Minimize to Tray on Close: Closing the main window hides it to the tray when enabled, keeping firewall rules actively enforced in the background.
 
 ## 5. Settings Screen Invariants

@@ -79,6 +79,7 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
 - Windows Startup: Configured via HKCU\Software\Microsoft\Windows\CurrentVersion\Run under "GameServerBlocker".
   - Launches with --minimized flag to boot silently into the system tray.
   - Requires standard user privileges (no UAC prompt on boot).
+  - Controlled only by the in-app Settings toggle; the installer does not create the entry. The uninstaller cleans it from every loaded user hive.
 
 ## 7. User Interface & Presentation
 - Custom Title Bar: Standard OS title bars are disabled across all windows. Custom 36px dark title bar (#141722) with immersive dark mode chrome, caption buttons (Minimize, Maximize/Restore, Close), and draggable caption area.
