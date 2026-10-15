@@ -119,7 +119,7 @@ public sealed class DeadlockSdrDataService : IServerDataSource
                 return _cachedFeed;
             }
 
-            _logger?.LogInformation("Downloading latest Deadlock server data...");
+            _logger?.LogInformation("Reading latest Deadlock server data...");
             using var response = await _httpClient.GetAsync(SdrConfigUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             response.EnsureSuccessStatusCode();
 

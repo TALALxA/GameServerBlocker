@@ -66,7 +66,7 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
                 return _cachedFeed;
             }
 
-            _logger?.LogInformation("Downloading latest Dead by Daylight server data...");
+            _logger?.LogInformation("Reading latest Dead by Daylight server data...");
 
             try
             {

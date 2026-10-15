@@ -58,7 +58,7 @@ public sealed class GoogleCloudDataService : ICloudDataService
                 return _cachedFeed.Prefixes;
             }
 
-            _logger?.LogInformation("Downloading latest Overwatch 2 server data...");
+            _logger?.LogInformation("Reading latest Overwatch 2 server data...");
 
             using var request = new HttpRequestMessage(HttpMethod.Get, CloudFeedUrl);
             request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
@@ -95,7 +95,7 @@ public sealed class GoogleCloudDataService : ICloudDataService
         }
         catch (Exception ex) when (ex is not CloudFeedValidationException && ex is not OperationCanceledException)
         {
-            _logger?.LogError(ex, "Failed to download Overwatch 2 server data.");
+            _logger?.LogError(ex, "Failed to read Overwatch 2 server data.");
             throw new CloudFeedValidationException($"Network failure retrieving Google Cloud server data: {ex.Message}", ex);
         }
         finally
