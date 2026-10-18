@@ -45,10 +45,7 @@ public record AppSettings
             return existing;
         }
 
-        return new GameSettings
-        {
-            CheckStalenessOnStartup = CheckStalenessOnStartup
-        };
+        return new GameSettings();
     }
 
     /// <summary>
