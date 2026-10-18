@@ -114,15 +114,15 @@ public sealed class WindowsStartupService : IStartupService
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, writable: true);
-            if (key == null)
-            {
-                _logger?.LogWarning("Cannot modify Windows startup settings.");
-                return false;
-            }
-
             if (enabled)
             {
+                using var key = Registry.CurrentUser.CreateSubKey(RunRegistryKey, writable: true);
+                if (key == null)
+                {
+                    _logger?.LogWarning("Cannot modify Windows startup settings.");
+                    return false;
+                }
+
                 var exePath = Environment.ProcessPath;
                 if (string.IsNullOrWhiteSpace(exePath))
                 {
@@ -174,7 +174,8 @@ public sealed class WindowsStartupService : IStartupService
             }
             else
             {
-                key.DeleteValue(RunValueName, throwOnMissingValue: false);
+                using var key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, writable: true);
+                key?.DeleteValue(RunValueName, throwOnMissingValue: false);
                 _logger?.LogInformation("Disabled start with Windows.");
 
                 // Clean up StartupApproved entry to prevent orphaned Task Manager entries
