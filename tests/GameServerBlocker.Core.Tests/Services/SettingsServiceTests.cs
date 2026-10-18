@@ -28,8 +28,6 @@ public class SettingsServiceTests : IDisposable
         Assert.Equal("overwatch", settings.SelectedGameId);
         Assert.Null(settings.GetGameSettings("overwatch").CustomExecutablePath);
         Assert.True(settings.CheckStalenessOnStartup);
-        Assert.False(settings.DiagnosticsEnabled);
-        Assert.Equal("Dark", settings.Theme);
         Assert.False(settings.StartWithWindows);
         Assert.True(settings.MinimizeToTrayOnClose);
         Assert.True(settings.StartMinimized);
@@ -48,8 +46,6 @@ public class SettingsServiceTests : IDisposable
                 ["deadlock"] = new GameSettings { CustomExecutablePath = @"D:\Steam\deadlock.exe" }
             },
             CheckStalenessOnStartup = false,
-            DiagnosticsEnabled = true,
-            Theme = "Light",
             StartWithWindows = true,
             MinimizeToTrayOnClose = false,
             StartMinimized = false
@@ -65,8 +61,6 @@ public class SettingsServiceTests : IDisposable
         Assert.Equal(expected.GetGameSettings("overwatch").CustomExecutablePath, actual.GetGameSettings("overwatch").CustomExecutablePath);
         Assert.Equal(expected.GetGameSettings("deadlock").CustomExecutablePath, actual.GetGameSettings("deadlock").CustomExecutablePath);
         Assert.Equal(expected.CheckStalenessOnStartup, actual.CheckStalenessOnStartup);
-        Assert.Equal(expected.DiagnosticsEnabled, actual.DiagnosticsEnabled);
-        Assert.Equal(expected.Theme, actual.Theme);
         Assert.True(actual.StartWithWindows);
         Assert.False(actual.MinimizeToTrayOnClose);
         Assert.False(actual.StartMinimized);
@@ -83,18 +77,18 @@ public class SettingsServiceTests : IDisposable
             CustomExecutablePath = @"C:\Custom\Overwatch.exe"
         }) with
         {
-            DiagnosticsEnabled = true
+            StartWithWindows = true
         });
 
         Assert.Equal(@"C:\Custom\Overwatch.exe", updated.GetGameSettings("overwatch").CustomExecutablePath);
-        Assert.True(updated.DiagnosticsEnabled);
+        Assert.True(updated.StartWithWindows);
         Assert.Equal(@"C:\Custom\Overwatch.exe", service.Current.GetGameSettings("overwatch").CustomExecutablePath);
 
         // Verify persisted to disk
         var reloadedService = new JsonSettingsService(_settingsFile);
         var onDisk = await reloadedService.LoadAsync();
         Assert.Equal(@"C:\Custom\Overwatch.exe", onDisk.GetGameSettings("overwatch").CustomExecutablePath);
-        Assert.True(onDisk.DiagnosticsEnabled);
+        Assert.True(onDisk.StartWithWindows);
     }
 
     [Fact]
@@ -109,6 +103,34 @@ public class SettingsServiceTests : IDisposable
         Assert.Equal("overwatch", settings.SelectedGameId);
         Assert.Null(settings.GetGameSettings("overwatch").CustomExecutablePath);
         Assert.True(settings.CheckStalenessOnStartup);
+    }
+
+    [Fact]
+    public async Task LoadAsync_ExistingFileWithLegacyProperties_DeserializesGracefully()
+    {
+        // Simulates existing settings.json from earlier versions containing legacy DiagnosticsEnabled and Theme
+        var legacyJson = """
+        {
+          "SelectedGameId": "deadlock",
+          "CheckStalenessOnStartup": false,
+          "DiagnosticsEnabled": true,
+          "Theme": "Dark",
+          "StartWithWindows": true,
+          "MinimizeToTrayOnClose": true,
+          "StartMinimized": false
+        }
+        """;
+        await File.WriteAllTextAsync(_settingsFile, legacyJson);
+
+        var service = new JsonSettingsService(_settingsFile);
+        var settings = await service.LoadAsync();
+
+        Assert.NotNull(settings);
+        Assert.Equal("deadlock", settings.SelectedGameId);
+        Assert.False(settings.CheckStalenessOnStartup);
+        Assert.True(settings.StartWithWindows);
+        Assert.True(settings.MinimizeToTrayOnClose);
+        Assert.False(settings.StartMinimized);
     }
 
     [Fact]
@@ -132,7 +154,7 @@ public class SettingsServiceTests : IDisposable
         var service = new JsonSettingsService(_settingsFile, testLogger);
 
         await service.SaveAsync(new AppSettings());
-        await service.UpdateAsync(s => s with { Theme = "Dark" });
+        await service.UpdateAsync(s => s with { CheckStalenessOnStartup = false });
 
         Assert.DoesNotContain(testLogger.Entries, e => e.Level >= LogLevel.Information);
         Assert.Contains(testLogger.Entries, e => e.Level == LogLevel.Debug && e.Message == "Settings updated.");
@@ -142,7 +164,7 @@ public class SettingsServiceTests : IDisposable
     public async Task SaveAsync_LeavesNoTemporaryFilesBehind()
     {
         var service = new JsonSettingsService(_settingsFile);
-        await service.SaveAsync(new AppSettings { Theme = "Dark" });
+        await service.SaveAsync(new AppSettings { CheckStalenessOnStartup = false });
 
         var tempFiles = Directory.GetFiles(_tempDir, "*.tmp");
         Assert.Empty(tempFiles);

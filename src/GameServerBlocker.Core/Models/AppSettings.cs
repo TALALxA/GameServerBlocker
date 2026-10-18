@@ -21,11 +21,6 @@ public record AppSettings
     public bool CheckStalenessOnStartup { get; init; } = true;
 
     /// <summary>
-    /// Whether the Advanced / Diagnostics section is enabled.
-    /// </summary>
-    public bool DiagnosticsEnabled { get; init; } = false;
-
-    /// <summary>
     /// Whether the application should automatically launch on Windows startup.
     /// </summary>
     public bool StartWithWindows { get; init; } = false;
@@ -39,11 +34,6 @@ public record AppSettings
     /// Whether the application starts minimized directly into the system tray when launched at startup.
     /// </summary>
     public bool StartMinimized { get; init; } = true;
-
-    /// <summary>
-    /// Application theme preference (default: Dark).
-    /// </summary>
-    public string Theme { get; init; } = "Dark";
 
     /// <summary>
     /// Retrieves game settings for the specified game ID, initializing with defaults if absent.
