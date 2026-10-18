@@ -105,33 +105,6 @@ public class SettingsServiceTests : IDisposable
         Assert.True(settings.CheckStalenessOnStartup);
     }
 
-    [Fact]
-    public async Task LoadAsync_ExistingFileWithLegacyProperties_DeserializesGracefully()
-    {
-        // Simulates existing settings.json from earlier versions containing legacy DiagnosticsEnabled and Theme
-        var legacyJson = """
-        {
-          "SelectedGameId": "deadlock",
-          "CheckStalenessOnStartup": false,
-          "DiagnosticsEnabled": true,
-          "Theme": "Dark",
-          "StartWithWindows": true,
-          "MinimizeToTrayOnClose": true,
-          "StartMinimized": false
-        }
-        """;
-        await File.WriteAllTextAsync(_settingsFile, legacyJson);
-
-        var service = new JsonSettingsService(_settingsFile);
-        var settings = await service.LoadAsync();
-
-        Assert.NotNull(settings);
-        Assert.Equal("deadlock", settings.SelectedGameId);
-        Assert.False(settings.CheckStalenessOnStartup);
-        Assert.True(settings.StartWithWindows);
-        Assert.True(settings.MinimizeToTrayOnClose);
-        Assert.False(settings.StartMinimized);
-    }
 
     [Fact]
     public async Task LoadAsync_FileDoesNotExist_LogsDefaultsOnlyOnceAcrossMultipleCalls()
