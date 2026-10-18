@@ -73,6 +73,23 @@ public partial class App : Application
         Services = serviceCollection.BuildServiceProvider();
 
         var logger = Services.GetRequiredService<ILoggerFactory>().CreateLogger<App>();
+
+        DispatcherUnhandledException += (_, args) =>
+        {
+            logger.LogCritical(args.Exception, "Unhandled UI dispatcher exception.");
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            logger.LogCritical(args.ExceptionObject as Exception, "Unhandled domain exception.");
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            logger.LogError(args.Exception, "Unobserved task exception.");
+            args.SetObserved();
+        };
+
         logger.LogInformation("Application started.");
 
         bool startMinimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase) ||

@@ -122,9 +122,8 @@ public sealed class FirewallService : IFirewallService
             bool hasDisabledRules = rules.Any(r => !r.Enabled);
             bool hasMultipleGenerations = rules
                 .Where(r => r.Enabled && r.Metadata != null)
-                .Select(r => r.Metadata!.GenerationId)
-                .Distinct()
-                .Count() > 1;
+                .GroupBy(r => r.ProgramPath ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                .Any(g => g.Select(r => r.Metadata!.GenerationId).Distinct().Count() > 1);
 
             if (hasDisabledRules || hasMultipleGenerations)
             {

@@ -132,4 +132,38 @@ public class FirewallServiceReconciliationTests
 
         Assert.False(worker.ReconcileCalled);
     }
+
+    [Fact]
+    public async Task ReconcileStartupStateAsync_WhenDifferentGamesHaveGenerations_DoesNotInvokeElevatedReconcile()
+    {
+        var adapter = new MockAdapter { IsElevated = false };
+        var worker = new MockWorkerClient();
+        var service = new FirewallService(adapter, worker);
+
+        // Game 1: Overwatch has gen1
+        adapter.Rules.Add(new InstalledRuleInfo(
+            Name: "Rule-OW",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: "Overwatch.exe",
+            RemoteAddressesString: "34.166.0.0/16",
+            Enabled: true,
+            Description: "[gsb:v1;profile=MiddleEast;gen=gen1;chunk=1/1;dir=Out]",
+            Metadata: new FirewallRuleMetadata(BlockingProfile.MiddleEast, "gen1", 1, 1, RuleDirection.Outbound)));
+
+        // Game 2: Dead by Daylight has gen2
+        adapter.Rules.Add(new InstalledRuleInfo(
+            Name: "Rule-DBD",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: "DeadByDaylight.exe",
+            RemoteAddressesString: "52.0.0.0/16",
+            Enabled: true,
+            Description: "[gsb:v1;profile=Europe;gen=gen2;chunk=1/1;dir=Out]",
+            Metadata: new FirewallRuleMetadata(BlockingProfile.Europe, "gen2", 1, 1, RuleDirection.Outbound)));
+
+        await service.ReconcileStartupStateAsync();
+
+        Assert.False(worker.ReconcileCalled);
+    }
 }

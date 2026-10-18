@@ -44,7 +44,7 @@
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       Padding="32,24,32,28">
-            <StackPanel MaxWidth="680" HorizontalAlignment="Center">
+            <StackPanel>
                 <!-- Startup Card -->
                 <Border Background="{StaticResource CardBackgroundBrush}"
                         BorderBrush="{StaticResource CardBorderBrush}"

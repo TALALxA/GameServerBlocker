@@ -192,6 +192,31 @@ public class DeadlockSdrDataServiceTests
         Assert.Empty(prefixes);
     }
 
+    [Fact]
+    public async Task GetFeedAsync_EndpointFails_UsesFallbackRelays()
+    {
+        var failingHandler = new FailingHttpMessageHandler();
+        var httpClient = new HttpClient(failingHandler);
+        var service = new DeadlockSdrDataService(httpClient);
+
+        var feed = await service.GetFeedAsync();
+
+        Assert.NotNull(feed);
+        Assert.Equal("fallback-valve-sdr", feed.SyncToken);
+        Assert.NotEmpty(feed.Prefixes);
+        Assert.Contains(feed.Prefixes, p => p.Scope == "dxb");
+        Assert.Contains(feed.Prefixes, p => p.Scope == "fra");
+        Assert.Contains(feed.Prefixes, p => p.Scope == "iad");
+    }
+
+    private sealed class FailingHttpMessageHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            throw new HttpRequestException("Simulated connection failure.");
+        }
+    }
+
     private static DeadlockSdrDataService CreateServiceWithSampleJson()
     {
         var handler = new TestHttpMessageHandler(SampleSdrJson);

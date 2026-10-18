@@ -2,8 +2,8 @@
 
 ## 1. Project Identity & Architecture
 - Application Name: GameServer Blocker
-- Developer & Publisher: TALAL (all assembly metadata, manifests, installers, and copyrights must specify TALAL)
-- Canonical Workspace Directory: c:\Users\TALAL\My Projects\GameServerBlocker
+- Developer & Publisher: Talal (all assembly metadata, manifests, installers, and copyrights must specify Talal)
+- Canonical Workspace Directory: c:\Users\Talal\My Projects\GameServerBlocker
 - Solution File: GameServerBlocker.sln
 - Target Platform: Windows 10 (64-bit) and Windows 11 (64-bit), .NET 10 LTS
 - Primary Executables:

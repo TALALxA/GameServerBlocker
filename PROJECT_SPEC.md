@@ -7,7 +7,7 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
   - Deadlock (Valve Steam Datagram Relay / SDR server network)
   - Dead by Daylight (Amazon Web Services / AWS dedicated server infrastructure)
 - Target Audience: Gamers seeking optimal ping and match quality without needing network engineering or firewall expertise.
-- Author & Publisher: TALAL
+- Author & Publisher: Talal
 - Target OS: Windows 10 (64-bit) and Windows 11 (64-bit)
 - Framework: .NET 10 LTS (self-contained, standalone deployment)
 - Architecture: Unelevated WPF MVVM client (asInvoker) + on-demand elevated worker process
@@ -121,8 +121,8 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
 - Clean Operational Logging: Pure transient view events (such as game tab switching) are suppressed from log output to keep troubleshooting logs clean and actionable.
 
 ## 9. Current Status
-- Version: v1.0.0
+- Version: v1.0.1
 - Build: Release
-- Test Suite: 315 / 315 unit tests passing (0 failures, 0 warnings)
+- Test Suite: 332 / 332 unit tests passing (0 failures, 0 warnings)
 - Encoding: 100% pure ASCII verified
 - Installer: Inno Setup 6 standalone executable package with custom uninstall options and clean firewall restoration

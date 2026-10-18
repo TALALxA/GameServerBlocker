@@ -1,5 +1,5 @@
 # GameServer Blocker - Automated Installer Build Pipeline
-# Developer: TALAL
+# Developer: Talal
 # Application: GameServer Blocker
 # Solution: GameServerBlocker.sln
 
@@ -18,7 +18,7 @@ $InstallerScript = Join-Path $RootDir "installer\GameServerBlocker.iss"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host " GameServer Blocker - Installer Build Pipeline" -ForegroundColor Cyan
-Write-Host " Developer: TALAL" -ForegroundColor Cyan
+Write-Host " Developer: Talal" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 # 1. Run Unit Tests (unless explicitly skipped)

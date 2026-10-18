@@ -630,4 +630,34 @@ public class DiagnosticsViewModelTests
         Assert.Equal("1 Active", dlStatus.FirewallRulesText);
         Assert.True(dlStatus.HasActiveRules);
     }
+
+    [Fact]
+    public void RuleBelongsToGame_MatchesDeadByDaylightShippingBinaryAndLauncher()
+    {
+        var meta = new FirewallRuleMetadata(BlockingProfile.Europe, "gen1", 1, 1, RuleDirection.Outbound);
+        var ruleShipping = new InstalledRuleInfo(
+            Name: "GameServerBlocker - Dead by Daylight - Block Europe - Outbound - gen1 - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"C:\Games\DeadByDaylight\DeadByDaylight\Binaries\Win64\DeadByDaylight-Win64-Shipping.exe",
+            RemoteAddressesString: "52.0.0.0/16",
+            Enabled: true,
+            Description: meta.Format(),
+            Metadata: meta);
+
+        var ruleLauncher = new InstalledRuleInfo(
+            Name: "GameServerBlocker - Dead by Daylight - Block Europe - Outbound - gen1 - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"C:\Games\DeadByDaylight\DeadByDaylight.exe",
+            RemoteAddressesString: "52.0.0.0/16",
+            Enabled: true,
+            Description: meta.Format(),
+            Metadata: meta);
+
+        // When game definition expects DeadByDaylight-Win64-Shipping.exe
+        Assert.True(DiagnosticsViewModel.RuleBelongsToGame(ruleShipping, "deadbydaylight", "Dead by Daylight", "DeadByDaylight-Win64-Shipping.exe", null));
+        Assert.True(DiagnosticsViewModel.RuleBelongsToGame(ruleLauncher, "deadbydaylight", "Dead by Daylight", "DeadByDaylight-Win64-Shipping.exe", null));
+    }
 }
+

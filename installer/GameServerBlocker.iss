@@ -1,10 +1,10 @@
 ; GameServer Blocker - Inno Setup 6 Installer Script
-; Developer & Publisher: TALAL
+; Developer & Publisher: Talal
 ; Application: GameServer Blocker
 
 #define MyAppName "GameServer Blocker"
-#define MyAppVersion "1.0.0"
-#define MyAppPublisher "TALAL"
+#define MyAppVersion "1.0.1"
+#define MyAppPublisher "Talal"
 #define MyAppExeName "GameServerBlocker.exe"
 #define MyElevatedExeName "GameServerBlocker.Elevated.exe"
 

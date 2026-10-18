@@ -82,7 +82,9 @@ public sealed class JsonSettingsService : ISettingsService
             }
 
             var json = JsonSerializer.Serialize(settings, JsonOptions);
-            await File.WriteAllTextAsync(_settingsFilePath, json, cancellationToken);
+            var tempPath = _settingsFilePath + ".tmp";
+            await File.WriteAllTextAsync(tempPath, json, cancellationToken);
+            File.Move(tempPath, _settingsFilePath, overwrite: true);
 
             _currentSettings = settings;
             _logger?.LogDebug("Settings saved.");
@@ -106,7 +108,9 @@ public sealed class JsonSettingsService : ISettingsService
             }
 
             var json = JsonSerializer.Serialize(updated, JsonOptions);
-            await File.WriteAllTextAsync(_settingsFilePath, json, cancellationToken);
+            var tempPath = _settingsFilePath + ".tmp";
+            await File.WriteAllTextAsync(tempPath, json, cancellationToken);
+            File.Move(tempPath, _settingsFilePath, overwrite: true);
 
             _currentSettings = updated;
             _logger?.LogDebug("Settings updated.");

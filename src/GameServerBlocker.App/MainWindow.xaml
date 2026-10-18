@@ -63,7 +63,7 @@
                                FontWeight="SemiBold"
                                Foreground="{StaticResource PrimaryTextBrush}"
                                VerticalAlignment="Center" />
-                    <TextBlock Text="v1.0.0"
+                    <TextBlock Text="v1.0.1"
                                FontSize="10"
                                Foreground="{StaticResource MutedTextBrush}"
                                VerticalAlignment="Center"

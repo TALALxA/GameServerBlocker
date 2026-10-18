@@ -55,30 +55,37 @@ public sealed class WindowsFirewallComAdapter : IFirewallPolicyAdapter
 
         foreach (var item in policy.Rules)
         {
-            if (item is INetFwRule rule)
+            try
             {
-                bool isManagedRule = string.Equals(rule.Grouping, ManagedGrouping, StringComparison.OrdinalIgnoreCase)
-                              || (rule.Name?.StartsWith("GameServerBlocker", StringComparison.OrdinalIgnoreCase) ?? false)
-                              || (rule.Description?.Contains("[gsb:v1;") ?? false);
-
-                if (isManagedRule)
+                if (item is INetFwRule rule)
                 {
-                    FirewallRuleMetadata.TryParse(rule.Description, out var metadata);
+                    bool isManagedRule = string.Equals(rule.Grouping, ManagedGrouping, StringComparison.OrdinalIgnoreCase)
+                                  || (rule.Name?.StartsWith("GameServerBlocker", StringComparison.OrdinalIgnoreCase) ?? false)
+                                  || (rule.Description?.Contains("[gsb:v1;") ?? false);
 
-                    var direction = rule.Direction == NET_FW_RULE_DIRECTION.NET_FW_RULE_DIR_IN
-                        ? RuleDirection.Inbound
-                        : RuleDirection.Outbound;
+                    if (isManagedRule)
+                    {
+                        FirewallRuleMetadata.TryParse(rule.Description, out var metadata);
 
-                    list.Add(new InstalledRuleInfo(
-                        Name: rule.Name ?? string.Empty,
-                        Grouping: rule.Grouping,
-                        Direction: direction,
-                        ProgramPath: rule.ApplicationName,
-                        RemoteAddressesString: rule.RemoteAddresses ?? string.Empty,
-                        Enabled: rule.Enabled,
-                        Description: rule.Description,
-                        Metadata: metadata));
+                        var direction = rule.Direction == NET_FW_RULE_DIRECTION.NET_FW_RULE_DIR_IN
+                            ? RuleDirection.Inbound
+                            : RuleDirection.Outbound;
+
+                        list.Add(new InstalledRuleInfo(
+                            Name: rule.Name ?? string.Empty,
+                            Grouping: rule.Grouping,
+                            Direction: direction,
+                            ProgramPath: rule.ApplicationName,
+                            RemoteAddressesString: rule.RemoteAddresses ?? string.Empty,
+                            Enabled: rule.Enabled,
+                            Description: rule.Description,
+                            Metadata: metadata));
+                    }
                 }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogTrace(ex, "Failed to inspect firewall rule.");
             }
         }
 
@@ -118,7 +125,7 @@ public sealed class WindowsFirewallComAdapter : IFirewallPolicyAdapter
                 _logger?.LogDebug("Updated rule {Name} Enabled={Enabled}", ruleName, enabled);
             }
         }
-        catch (COMException ex) when ((uint)ex.HResult == 0x80070002) // File/item not found
+        catch (COMException ex) when ((uint)ex.HResult == 0x80070002 || (uint)ex.HResult == 0x80020009)
         {
             _logger?.LogWarning("Rule {Name} was not found when setting enabled state.", ruleName);
         }
@@ -132,7 +139,7 @@ public sealed class WindowsFirewallComAdapter : IFirewallPolicyAdapter
             policy.Rules.Remove(ruleName);
             _logger?.LogDebug("Removed firewall rule {Name}", ruleName);
         }
-        catch (COMException ex) when ((uint)ex.HResult == 0x80070002) // File/item not found
+        catch (COMException ex) when ((uint)ex.HResult == 0x80070002 || (uint)ex.HResult == 0x80020009)
         {
             // Already gone
         }

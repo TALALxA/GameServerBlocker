@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -262,6 +263,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasErrorMessage;
 
+    private readonly ConcurrentDictionary<string, bool> _gameStaleness = new(StringComparer.OrdinalIgnoreCase);
+
     [ObservableProperty]
     private bool _isStale;
 
@@ -371,11 +374,14 @@ public partial class MainViewModel : ObservableObject
             // 6. Staleness check if a blocking profile is active
             if (ActiveProfile != BlockingProfile.AllowAll && settings.CheckStalenessOnStartup)
             {
+                var initialGame = targetGame;
+                var initialProfile = ActiveProfile;
+                var initialPath = GameExecutablePath;
                 _ = Task.Run(async () =>
                 {
                     try
                     {
-                        await CheckStalenessAsync(CancellationToken.None);
+                        await CheckStalenessAsync(initialGame, initialProfile, initialPath, CancellationToken.None);
                     }
                     catch (Exception ex)
                     {
@@ -427,6 +433,13 @@ public partial class MainViewModel : ObservableObject
         ActiveProfile = detectedProfile;
         SelectedProfile = detectedProfile;
 
+        if (detectedProfile == BlockingProfile.AllowAll)
+        {
+            _gameStaleness[targetGame.Id] = false;
+        }
+        IsStale = _gameStaleness.TryGetValue(targetGame.Id, out var stale) && stale;
+        StalenessBannerText = IsStale ? "Server information has updated." : null;
+
         Diagnostics?.SetSelectedGame(targetGame.Id);
 
         ProfileCards.Clear();
@@ -451,11 +464,14 @@ public partial class MainViewModel : ObservableObject
 
         if (ActiveProfile != BlockingProfile.AllowAll && _settingsService.Current.CheckStalenessOnStartup)
         {
+            var currentGame = targetGame;
+            var currentProfile = detectedProfile;
+            var currentPath = targetPath;
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    await CheckStalenessAsync(CancellationToken.None);
+                    await CheckStalenessAsync(currentGame, currentProfile, currentPath, CancellationToken.None);
                 }
                 catch (Exception ex)
                 {
@@ -574,6 +590,18 @@ public partial class MainViewModel : ObservableObject
                 ActiveFilterMode = ServerFilterMode.BlockRegion;
                 SelectedBlockRegion = "Europe";
                 break;
+            case BlockingProfile.NorthAmerica:
+                ActiveFilterMode = ServerFilterMode.BlockRegion;
+                SelectedBlockRegion = "North America";
+                break;
+            case BlockingProfile.SouthAmerica:
+                ActiveFilterMode = ServerFilterMode.BlockRegion;
+                SelectedBlockRegion = "South America";
+                break;
+            case BlockingProfile.Oceania:
+                ActiveFilterMode = ServerFilterMode.BlockRegion;
+                SelectedBlockRegion = "Oceania";
+                break;
             case BlockingProfile.OutsideEurope:
                 ActiveFilterMode = ServerFilterMode.AllowOnlyRegion;
                 SelectedAllowOnlyRegion = "Europe";
@@ -585,6 +613,15 @@ public partial class MainViewModel : ObservableObject
             case BlockingProfile.OutsideAsia:
                 ActiveFilterMode = ServerFilterMode.AllowOnlyRegion;
                 SelectedAllowOnlyRegion = "Asia";
+                break;
+            case BlockingProfile.AllRegions:
+                ActiveFilterMode = ServerFilterMode.BlockRegion;
+                break;
+            default:
+                if (profile != BlockingProfile.AllowAll)
+                {
+                    ActiveFilterMode = ServerFilterMode.BlockRegion;
+                }
                 break;
         }
 
@@ -730,6 +767,13 @@ public partial class MainViewModel : ObservableObject
                     return;
                 }
 
+                if (targetPrefixes.Count == 0)
+                {
+                    _logger?.LogWarning("No server ranges found for {Game} ({Profile}).", SelectedGame.DisplayName, targetProfile);
+                    ShowError("No server ranges were found for the selected region. No changes were made.");
+                    return;
+                }
+
                 ProgressMessage = "Preparing server settings...";
                 await Task.Delay(50, cancellationToken); // brief visual yield for UI smoothness
 
@@ -768,6 +812,7 @@ public partial class MainViewModel : ObservableObject
             UpdateCardsActiveState();
             UpdateCardsSelectedState();
 
+            _gameStaleness[SelectedGameId] = false;
             IsStale = false;
             StalenessBannerText = null;
 
@@ -862,6 +907,12 @@ public partial class MainViewModel : ObservableObject
         var detectedProfile = await _firewallService.GetActiveProfileAsync(GameExecutablePath, cancellationToken);
         ActiveProfile = detectedProfile;
         SelectedProfile = detectedProfile;
+        if (detectedProfile == BlockingProfile.AllowAll)
+        {
+            _gameStaleness[SelectedGameId] = false;
+            IsStale = false;
+            StalenessBannerText = null;
+        }
         SyncModeFromProfile(detectedProfile, updateSelection: true);
         UpdateCardsActiveState();
         UpdateCardsSelectedState();
@@ -871,30 +922,44 @@ public partial class MainViewModel : ObservableObject
     /// <summary>
     /// Checks whether active firewall rules have drifted from the latest published server ranges for the selected game.
     /// </summary>
-    public async Task CheckStalenessAsync(CancellationToken cancellationToken = default)
+    public Task CheckStalenessAsync(CancellationToken cancellationToken = default) =>
+        CheckStalenessAsync(null, null, null, cancellationToken);
+
+    /// <summary>
+    /// Checks whether active firewall rules have drifted from the latest published server ranges for a specific game and profile.
+    /// </summary>
+    public async Task CheckStalenessAsync(
+        GameDefinition? game,
+        BlockingProfile? profile,
+        string? exePath,
+        CancellationToken cancellationToken = default)
     {
-        if (ActiveProfile == BlockingProfile.AllowAll)
+        var targetGame = game ?? SelectedGame;
+        var targetProfile = profile ?? ActiveProfile;
+        var targetPath = exePath ?? GameExecutablePath;
+
+        if (targetProfile == BlockingProfile.AllowAll)
         {
-            IsStale = false;
-            StalenessBannerText = null;
+            _gameStaleness[targetGame.Id] = false;
+            UpdateStalenessUiState(targetGame.Id, false);
             return;
         }
 
         try
         {
-            var feedPrefixes = await SelectedGame.DataSource.GetPrefixesForProfileAsync(ActiveProfile, cancellationToken);
+            var feedPrefixes = await targetGame.DataSource.GetPrefixesForProfileAsync(targetProfile, cancellationToken);
             var managedRules = await _firewallService.GetManagedRulesAsync(cancellationToken);
 
             var activeRulesForGame = managedRules
-                .Where(r => r.Metadata?.Profile == ActiveProfile
+                .Where(r => r.Metadata?.Profile == targetProfile
                          && r.Enabled
-                         && (string.IsNullOrWhiteSpace(GameExecutablePath) || string.Equals(r.ProgramPath, GameExecutablePath, StringComparison.OrdinalIgnoreCase)))
+                         && (string.IsNullOrWhiteSpace(targetPath) || string.Equals(r.ProgramPath, targetPath, StringComparison.OrdinalIgnoreCase)))
                 .ToList();
 
             if (activeRulesForGame.Count == 0)
             {
-                IsStale = true;
-                StalenessBannerText = "Server information has updated.";
+                _gameStaleness[targetGame.Id] = true;
+                UpdateStalenessUiState(targetGame.Id, true);
                 return;
             }
 
@@ -903,20 +968,35 @@ public partial class MainViewModel : ObservableObject
 
             var feedNetworks = feedPrefixes.Select(p => p.Network).ToHashSet();
 
-            if (!FirewallAddressNormalizer.AreSetsEqual(activeNetworks, feedNetworks))
-            {
-                IsStale = true;
-                StalenessBannerText = "Server information has updated.";
-            }
-            else
-            {
-                IsStale = false;
-                StalenessBannerText = null;
-            }
+            bool isStale = !FirewallAddressNormalizer.AreSetsEqual(activeNetworks, feedNetworks);
+            _gameStaleness[targetGame.Id] = isStale;
+            UpdateStalenessUiState(targetGame.Id, isStale);
         }
         catch (Exception ex)
         {
             _logger?.LogDebug(ex, "Server update check skipped.");
+        }
+    }
+
+    private void UpdateStalenessUiState(string gameId, bool isStale)
+    {
+        void Apply()
+        {
+            if (SelectedGameId.Equals(gameId, StringComparison.OrdinalIgnoreCase))
+            {
+                IsStale = isStale;
+                StalenessBannerText = isStale ? "Server information has updated." : null;
+            }
+        }
+
+        var app = System.Windows.Application.Current;
+        if (app != null && !app.Dispatcher.CheckAccess())
+        {
+            app.Dispatcher.InvokeAsync(Apply);
+        }
+        else
+        {
+            Apply();
         }
     }
 

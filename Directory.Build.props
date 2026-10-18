@@ -7,10 +7,12 @@
     <Product>GameServer Blocker</Product>
     <AssemblyTitle>GameServer Blocker</AssemblyTitle>
     <Description>GameServer Blocker</Description>
-    <Company>TALAL</Company>
-    <Authors>TALAL</Authors>
-    <PublisherName>TALAL</PublisherName>
-    <Copyright>Copyright (c) 2026 TALAL</Copyright>
-    <Version>1.0.0-preview1</Version>
+    <Company>Talal</Company>
+    <Authors>Talal</Authors>
+    <PublisherName>Talal</PublisherName>
+    <Copyright>Copyright (c) 2026 Talal</Copyright>
+    <Version>1.0.1</Version>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
   </PropertyGroup>
 </Project>

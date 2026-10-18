@@ -1261,5 +1261,85 @@ public class MainViewModelTests
         Assert.Equal("Block ME, Asia", ruleNamePart);
     }
 
+    [Fact]
+    public async Task SelectGame_PreservesStalenessStatePerGame()
+    {
+        var (vm, firewall, _, _, _, _) = CreateSut();
+        await vm.InitializeAsync();
+
+        // 1. Set Overwatch staleness by running CheckStalenessAsync when feed differs from firewall
+        vm.ActiveProfile = BlockingProfile.MiddleEast;
+        firewall.ActiveProfile = BlockingProfile.MiddleEast;
+        firewall.ManagedRules.Clear();
+
+        await vm.CheckStalenessAsync();
+        Assert.True(vm.IsStale);
+
+        // 2. Switch to Deadlock (which has AllowAll)
+        firewall.ActiveProfile = BlockingProfile.AllowAll;
+        await vm.SelectGameAsync("deadlock");
+
+        // Deadlock should not show stale banner
+        Assert.False(vm.IsStale);
+
+        // 3. Switch back to Overwatch
+        firewall.ActiveProfile = BlockingProfile.MiddleEast;
+        await vm.SelectGameAsync("overwatch");
+
+        // Overwatch's stale state should be preserved
+        Assert.True(vm.IsStale);
+    }
+
+    [Theory]
+    [InlineData(BlockingProfile.NorthAmerica, ServerFilterMode.BlockRegion, "North America")]
+    [InlineData(BlockingProfile.SouthAmerica, ServerFilterMode.BlockRegion, "South America")]
+    [InlineData(BlockingProfile.Oceania, ServerFilterMode.BlockRegion, "Oceania")]
+    [InlineData(BlockingProfile.Europe, ServerFilterMode.BlockRegion, "Europe")]
+    [InlineData(BlockingProfile.Asia, ServerFilterMode.BlockRegion, "Asia")]
+    [InlineData(BlockingProfile.MiddleEast, ServerFilterMode.BlockRegion, "Middle East")]
+    [InlineData(BlockingProfile.AllowAll, ServerFilterMode.AllowAll, "")]
+    public void SyncModeFromProfile_MapsAllSupportedSingleProfilesCorrectly(
+        BlockingProfile profile,
+        ServerFilterMode expectedMode,
+        string expectedRegion)
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+
+        vm.SyncModeFromProfile(profile, updateSelection: true);
+
+        Assert.Equal(expectedMode, vm.ActiveFilterMode);
+        Assert.Equal(expectedMode, vm.SelectedFilterMode);
+        Assert.Equal(expectedRegion, vm.SelectedBlockRegion);
+    }
+
+    [Fact]
+    public void SyncModeFromProfile_CompositeProfile_SetsBlockRegionFilterMode()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+
+        vm.SyncModeFromProfile(BlockingProfile.MiddleEast | BlockingProfile.Asia, updateSelection: true);
+
+        Assert.Equal(ServerFilterMode.BlockRegion, vm.ActiveFilterMode);
+        Assert.Equal(ServerFilterMode.BlockRegion, vm.SelectedFilterMode);
+    }
+
+    [Fact]
+    public async Task ApplySettingsAsync_EmptyPrefixes_ShowsErrorAndDoesNotCallFirewallService()
+    {
+        var (vm, firewall, locator, cloud, _, _) = CreateSut();
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry, "Battle.net"));
+        await vm.InitializeAsync();
+
+        // Configure cloud to return 0 prefixes for MiddleEast
+        cloud.ProfilePrefixes[BlockingProfile.MiddleEast] = Array.Empty<CloudPrefix>();
+
+        vm.SelectedProfile = BlockingProfile.MiddleEast;
+        await vm.ApplySettingsAsync();
+
+        Assert.True(vm.HasErrorMessage);
+        Assert.Contains("No server ranges were found", vm.ErrorMessage);
+        Assert.Null(firewall.LastAppliedProfile); // Firewall service was not invoked with 0 prefixes!
+    }
 }
+
 

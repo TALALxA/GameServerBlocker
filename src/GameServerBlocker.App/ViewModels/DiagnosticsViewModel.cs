@@ -272,7 +272,9 @@ public partial class DiagnosticsViewModel : ObservableObject
         try
         {
             // 1. Query Firewall State
-            var activeProfile = await _firewallService.GetActiveProfileAsync();
+            var selectedCustomPath = _settingsService?.Current.GetGameSettings(SelectedGameId).CustomExecutablePath;
+            string? selectedActivePath = !string.IsNullOrWhiteSpace(selectedCustomPath) ? selectedCustomPath : null;
+            var activeProfile = await _firewallService.GetActiveProfileAsync(selectedActivePath);
             ActiveProfileText = activeProfile switch
             {
                 BlockingProfile.AllowAll => "Allow All Servers",
@@ -712,6 +714,13 @@ public partial class DiagnosticsViewModel : ObservableObject
             {
                 return true;
             }
+
+            if (gameId.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase) &&
+                (ruleExe.Equals("DeadByDaylight-Win64-Shipping.exe", StringComparison.OrdinalIgnoreCase) ||
+                 ruleExe.Equals("DeadByDaylight.exe", StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(rule.Name))
@@ -720,7 +729,8 @@ public partial class DiagnosticsViewModel : ObservableObject
             if (rule.Name.IndexOf($" - {resolvedName} - ", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 rule.Name.IndexOf($" - {displayName} - ", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 (gameId.Equals("overwatch", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Overwatch", StringComparison.OrdinalIgnoreCase) >= 0) ||
-                (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Deadlock", StringComparison.OrdinalIgnoreCase) >= 0))
+                (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Deadlock", StringComparison.OrdinalIgnoreCase) >= 0) ||
+                (gameId.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Dead by Daylight", StringComparison.OrdinalIgnoreCase) >= 0))
             {
                 return true;
             }

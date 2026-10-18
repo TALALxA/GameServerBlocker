@@ -138,6 +138,18 @@ public class SettingsServiceTests : IDisposable
         Assert.Contains(testLogger.Entries, e => e.Level == LogLevel.Debug && e.Message == "Settings updated.");
     }
 
+    [Fact]
+    public async Task SaveAsync_LeavesNoTemporaryFilesBehind()
+    {
+        var service = new JsonSettingsService(_settingsFile);
+        await service.SaveAsync(new AppSettings { Theme = "Dark" });
+
+        var tempFiles = Directory.GetFiles(_tempDir, "*.tmp");
+        Assert.Empty(tempFiles);
+        Assert.True(File.Exists(_settingsFile));
+    }
+
+
     private class TestLogger<T> : ILogger<T>
     {
         public List<string> Messages { get; } = new();

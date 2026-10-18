@@ -32,6 +32,16 @@ public sealed class FirewallTransactionEngine
             return ClearRulesForProgram(programPath);
         }
 
+        if (targetPrefixes.Count == 0)
+        {
+            return new FirewallApplyResult(
+                Success: false,
+                ActiveProfile: DetectCurrentProfile(programPath),
+                RulesCreated: 0,
+                RulesDeleted: 0,
+                Message: "No server addresses were provided for the requested profile.");
+        }
+
         if (!_adapter.IsElevated)
         {
             return new FirewallApplyResult(
@@ -140,7 +150,7 @@ public sealed class FirewallTransactionEngine
 
                 return new FirewallApplyResult(
                     Success: false,
-                    ActiveProfile: DetectCurrentProfile(),
+                    ActiveProfile: DetectCurrentProfile(programPath),
                     RulesCreated: 0,
                     RulesDeleted: 0,
                     Message: "Could not apply server settings. Previous settings have been preserved.",
@@ -152,7 +162,7 @@ public sealed class FirewallTransactionEngine
             _logger?.LogError(ex, "Failed to apply server settings.");
             return new FirewallApplyResult(
                 Success: false,
-                ActiveProfile: DetectCurrentProfile(),
+                ActiveProfile: DetectCurrentProfile(programPath),
                 RulesCreated: 0,
                 RulesDeleted: 0,
                 Message: "Unexpected error updating server settings.",
@@ -237,21 +247,27 @@ public sealed class FirewallTransactionEngine
                 _adapter.RemoveRule(rule.Name);
             }
 
-            // 2. If multiple generations are enabled, keep the generation with the highest total chunks / newest
+            // 2. For each program path, if multiple generations are enabled, keep the newest generation
             var remaining = _adapter.GetManagedRules().Where(r => r.Enabled).ToList();
-            var generations = remaining
-                .Where(r => r.Metadata != null)
-                .GroupBy(r => r.Metadata!.GenerationId)
-                .ToList();
+            var byProgram = remaining
+                .GroupBy(r => r.ProgramPath ?? string.Empty, StringComparer.OrdinalIgnoreCase);
 
-            if (generations.Count > 1)
+            foreach (var programGroup in byProgram)
             {
-                // Keep the last generation, remove older
-                var activeGen = generations.Last().Key;
-                foreach (var oldRule in remaining.Where(r => r.Metadata?.GenerationId != activeGen))
+                var generations = programGroup
+                    .Where(r => r.Metadata != null)
+                    .GroupBy(r => r.Metadata!.GenerationId)
+                    .ToList();
+
+                if (generations.Count > 1)
                 {
-                    _logger?.LogDebug("Cleaned up outdated rule: {Name}", oldRule.Name);
-                    _adapter.RemoveRule(oldRule.Name);
+                    // Keep the last generation, remove older
+                    var activeGen = generations.Last().Key;
+                    foreach (var oldRule in programGroup.Where(r => r.Metadata?.GenerationId != activeGen))
+                    {
+                        _logger?.LogDebug("Cleaned up outdated rule: {Name}", oldRule.Name);
+                        _adapter.RemoveRule(oldRule.Name);
+                    }
                 }
             }
         }

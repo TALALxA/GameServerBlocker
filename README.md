@@ -41,7 +41,7 @@ By dynamically managing Windows Firewall rules at the game binary level, GameSer
 
 ## Installation & Download
 
-1. Download the latest installer (`GameServer Blocker v1.0.0.exe`) from [GitHub Releases](https://github.com/TALALxA/GameServerBlocker/releases/latest).
+1. Download the latest installer (`GameServer Blocker v1.0.1.exe`) from [GitHub Releases](https://github.com/TALALxA/GameServerBlocker/releases/latest).
 2. Run the setup wizard and follow the on-screen instructions.
 3. Launch **GameServer Blocker** from your Start Menu or Desktop shortcut.
 
@@ -92,6 +92,6 @@ powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1
 
 ## License & Credits
 
-- **Developer & Publisher:** TALAL
+- **Developer & Publisher:** Talal
 - **Repository:** [https://github.com/TALALxA/GameServerBlocker](https://github.com/TALALxA/GameServerBlocker)
-- **Copyright:** (c) 2026 TALAL. All rights reserved.
+- **Copyright:** (c) 2026 Talal. All rights reserved.

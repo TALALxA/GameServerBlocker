@@ -90,6 +90,29 @@ public class FirewallTransactionEngineTests
     }
 
     [Fact]
+    public void ApplyProfile_EmptyPrefixes_ReturnsFailureAndPreservesRules()
+    {
+        var adapter = new MockFirewallPolicyAdapter();
+        var engine = new FirewallTransactionEngine(adapter);
+
+        var initialPrefixes = new List<CloudPrefix>
+        {
+            new(IPNetwork.Parse("34.166.0.0/16"), "me-central2", "Google", false)
+        };
+        var initialResult = engine.ApplyProfile(BlockingProfile.MiddleEast, initialPrefixes, DummyExe);
+        Assert.True(initialResult.Success);
+        Assert.Equal(2, adapter.Rules.Count);
+
+        // Attempting to apply MiddleEast with 0 target prefixes must fail safely
+        var emptyResult = engine.ApplyProfile(BlockingProfile.MiddleEast, Array.Empty<CloudPrefix>(), DummyExe);
+        Assert.False(emptyResult.Success);
+        Assert.Equal(BlockingProfile.MiddleEast, emptyResult.ActiveProfile);
+        Assert.Equal(0, emptyResult.RulesCreated);
+        Assert.Equal(0, emptyResult.RulesDeleted);
+        Assert.Equal(2, adapter.Rules.Count); // Existing rules were preserved!
+    }
+
+    [Fact]
     public void ApplyProfile_Success_CreatesAndEnablesRules()
     {
         var adapter = new MockFirewallPolicyAdapter();
@@ -240,4 +263,86 @@ public class FirewallTransactionEngineTests
         Assert.Single(adapter.Rules);
         Assert.True(adapter.Rules.ContainsKey("GSB-Active"));
     }
+
+    [Fact]
+    public void ReconcileStartupState_PreservesActiveGenerationsAcrossDifferentGames()
+    {
+        var adapter = new MockFirewallPolicyAdapter();
+        var engine = new FirewallTransactionEngine(adapter);
+
+        const string owExe = @"C:\Games\Overwatch\Overwatch.exe";
+        const string dbdExe = @"C:\Games\DeadByDaylight\DeadByDaylight.exe";
+
+        var metaOw = new FirewallRuleMetadata(BlockingProfile.MiddleEast, "gen_ow", 1, 1, RuleDirection.Outbound);
+        adapter.Rules["GSB-OW"] = new MockRule
+        {
+            Name = "GSB-OW",
+            Grouping = "GameServerBlocker",
+            Direction = RuleDirection.Outbound,
+            ProgramPath = owExe,
+            RemoteAddresses = "34.166.0.0/16",
+            Enabled = true,
+            Description = metaOw.Format(),
+            Metadata = metaOw
+        };
+
+        var metaDbd = new FirewallRuleMetadata(BlockingProfile.Europe, "gen_dbd", 1, 1, RuleDirection.Outbound);
+        adapter.Rules["GSB-DBD"] = new MockRule
+        {
+            Name = "GSB-DBD",
+            Grouping = "GameServerBlocker",
+            Direction = RuleDirection.Outbound,
+            ProgramPath = dbdExe,
+            RemoteAddresses = "52.0.0.0/16",
+            Enabled = true,
+            Description = metaDbd.Format(),
+            Metadata = metaDbd
+        };
+
+        engine.ReconcileStartupState();
+
+        // Both rules should remain active since they belong to different program paths
+        Assert.Equal(2, adapter.Rules.Count);
+        Assert.True(adapter.Rules.ContainsKey("GSB-OW"));
+        Assert.True(adapter.Rules.ContainsKey("GSB-DBD"));
+    }
+
+    [Fact]
+    public void ApplyProfile_WhenExceptionOccurs_ScopesActiveProfileToProgramPath()
+    {
+        var adapter = new MockFirewallPolicyAdapter();
+        var engine = new FirewallTransactionEngine(adapter);
+
+        const string owExe = @"C:\Games\Overwatch\Overwatch.exe";
+        const string dbdExe = @"C:\Games\DeadByDaylight\DeadByDaylight.exe";
+
+        // Pre-existing active rule for Dead by Daylight
+        var metaDbd = new FirewallRuleMetadata(BlockingProfile.Europe, "gen_dbd", 1, 1, RuleDirection.Outbound);
+        adapter.Rules["GSB-DBD"] = new MockRule
+        {
+            Name = "GSB-DBD",
+            Grouping = "GameServerBlocker",
+            Direction = RuleDirection.Outbound,
+            ProgramPath = dbdExe,
+            RemoteAddresses = "52.0.0.0/16",
+            Enabled = true,
+            Description = metaDbd.Format(),
+            Metadata = metaDbd
+        };
+
+        // Simulate failure during rule addition for Overwatch
+        adapter.ThrowOnAdd = true;
+
+        var prefixes = new List<CloudPrefix>
+        {
+            new(IPNetwork.Parse("34.166.0.0/16"), "me-central1", "Google", false)
+        };
+
+        var result = engine.ApplyProfile(BlockingProfile.MiddleEast, prefixes, owExe);
+
+        Assert.False(result.Success);
+        // ActiveProfile returned for Overwatch must be AllowAll, not Dead by Daylight's Europe profile!
+        Assert.Equal(BlockingProfile.AllowAll, result.ActiveProfile);
+    }
 }
+
