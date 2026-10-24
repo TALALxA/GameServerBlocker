@@ -269,55 +269,43 @@ begin
   end;
 end;
 
-function GetInteractiveUserSid(): String;
+procedure DeleteUserDataDirectories();
 var
-  TempFile, Params: String;
-  ResultCode: Integer;
-  Output: AnsiString;
+  Sids: TArrayOfString;
+  I: Integer;
+  LocalAppData, DataDir: String;
 begin
-  // Finds the account that owns Explorer in this logon session, i.e. the user who started the uninstall.
-  Result := '';
-  TempFile := ExpandConstant('{tmp}\gsb_interactive_user.txt');
-  DeleteFile(TempFile);
-
-  Params := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' +
-    '$s=(Get-Process -Id $PID).SessionId; ' +
-    '$e=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq ''explorer.exe'' -and $_.SessionId -eq $s } | Select-Object -First 1; ' +
-    'if ($e) { (Invoke-CimMethod -InputObject $e -MethodName GetOwnerSid).Sid | Out-File -Encoding ascii -FilePath ''' + TempFile + ''' }"';
-
-  if Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  // 1. Delete for current user context (correct when user uninstalls normally)
+  DataDir := ExpandConstant('{localappdata}\GameServerBlocker');
+  if DirExists(DataDir) then
   begin
-    if LoadStringFromFile(TempFile, Output) then
-      Result := Trim(String(Output));
+    DelTree(DataDir, True, True, True);
   end;
 
-  DeleteFile(TempFile);
-end;
-
-function GetTargetUserDataDir(): String;
-var
-  Sid, LocalAppData: String;
-begin
-  LocalAppData := '';
-  Sid := GetInteractiveUserSid();
-  if (Sid <> '') and IsUserProfileSid(Sid) then
+  // 2. Delete for any other loaded user profile hives
+  if RegGetSubkeyNames(HKU, '', Sids) then
   begin
-    if not RegQueryStringValue(HKU, Sid + '\' + ShellFoldersKeyPath, 'Local AppData', LocalAppData) then
-      LocalAppData := '';
+    for I := 0 to GetArrayLength(Sids) - 1 do
+    begin
+      if IsUserProfileSid(Sids[I]) then
+      begin
+        if RegQueryStringValue(HKU, Sids[I] + '\' + ShellFoldersKeyPath, 'Local AppData', LocalAppData) then
+        begin
+          DataDir := AddBackslash(LocalAppData) + 'GameServerBlocker';
+          if DirExists(DataDir) then
+          begin
+            DelTree(DataDir, True, True, True);
+          end;
+        end;
+      end;
+    end;
   end;
-
-  // Fall back to the elevated account's profile (correct when the user is their own admin)
-  if LocalAppData = '' then
-    LocalAppData := ExpandConstant('{localappdata}');
-
-  Result := AddBackslash(LocalAppData) + 'GameServerBlocker';
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ResultCode: Integer;
   AppDir: String;
-  DataDir: String;
 begin
   if CurUninstallStep = usUninstall then
   begin
@@ -332,8 +320,6 @@ begin
       begin
         Exec(AppDir + '\{#MyElevatedExeName}', '--clear-all', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
       end;
-      // Failsafe: Run powershell to remove any remaining GameServerBlocker rules
-      Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "@(Get-NetFirewallRule -DisplayGroup ''GameServerBlocker'' -ErrorAction SilentlyContinue; Get-NetFirewallRule -DisplayName ''GameServerBlocker*'' -ErrorAction SilentlyContinue) | Remove-NetFirewallRule -ErrorAction SilentlyContinue"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     end;
 
     // 3. Ensure elevated worker and any residual instances are completely terminated
@@ -350,11 +336,7 @@ begin
     // After files are removed, wipe the uninstalling user's data if requested
     if DeleteUserData then
     begin
-      DataDir := GetTargetUserDataDir();
-      if DirExists(DataDir) then
-      begin
-        DelTree(DataDir, True, True, True);
-      end;
+      DeleteUserDataDirectories();
     end;
   end;
 end;
