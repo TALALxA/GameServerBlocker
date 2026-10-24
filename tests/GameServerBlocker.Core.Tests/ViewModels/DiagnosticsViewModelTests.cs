@@ -28,7 +28,7 @@ public class DiagnosticsViewModelTests
             return Task.FromResult(ActiveProfile);
         }
 
-        public Task<FirewallApplyResult> ApplyProfileAsync(BlockingProfile profile, IReadOnlyList<CloudPrefix> targetPrefixes, string overwatchExecutablePath, CancellationToken cancellationToken = default)
+        public Task<FirewallApplyResult> ApplyProfileAsync(BlockingProfile profile, IReadOnlyList<CloudPrefix> targetPrefixes, string gameExecutablePath, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(new FirewallApplyResult(true, profile, 2, 0, "OK"));
         }

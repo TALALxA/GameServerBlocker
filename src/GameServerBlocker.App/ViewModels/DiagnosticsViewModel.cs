@@ -268,6 +268,7 @@ public partial class DiagnosticsViewModel : ObservableObject
     [RelayCommand]
     public async Task LoadDiagnosticsAsync()
     {
+        if (IsLoading) return;
         IsLoading = true;
         try
         {

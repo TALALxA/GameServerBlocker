@@ -1,3 +1,4 @@
+using System.IO;
 using System.IO.Pipes;
 using System.Net;
 using System.Security.AccessControl;
@@ -17,6 +18,15 @@ namespace GameServerBlocker.Elevated;
 /// </summary>
 public static class Program
 {
+    private static readonly HashSet<string> AllowedExecutableNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Overwatch.exe",
+        "project8.exe",
+        "deadlock.exe",
+        "DeadByDaylight-Win64-Shipping.exe",
+        "DeadByDaylight.exe"
+    };
+
     public static async Task<int> Main(string[] args)
     {
         // 1. Verify elevation status
@@ -144,6 +154,13 @@ public static class Program
                     break;
 
                 case "allowall":
+                    if (!IsValidProgramPath(request.ProgramPath))
+                    {
+                        logger.LogWarning("Unauthorized game executable path: {Path}", request.ProgramPath);
+                        response = new IpcResponse { Success = false, Message = "Unauthorized game executable path." };
+                        break;
+                    }
+
                     var allowResult = engine.ClearRulesForProgram(request.ProgramPath);
                     response = new IpcResponse
                     {
@@ -162,6 +179,13 @@ public static class Program
                     break;
 
                 case "applyprofile":
+                    if (!IsValidProgramPath(request.ProgramPath))
+                    {
+                        logger.LogWarning("Unauthorized game executable path: {Path}", request.ProgramPath);
+                        response = new IpcResponse { Success = false, Message = "Unauthorized game executable path." };
+                        break;
+                    }
+
                     var targetPrefixes = new List<CloudPrefix>();
                     foreach (var p in request.Prefixes)
                     {
@@ -204,6 +228,23 @@ public static class Program
         {
             logger.LogError(ex, "Failed to apply server settings.");
             return 1;
+        }
+    }
+
+    private static bool IsValidProgramPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return true;
+
+        try
+        {
+            var cleanPath = path.Trim().Trim('\"');
+            var fileName = Path.GetFileName(cleanPath);
+            return AllowedExecutableNames.Contains(fileName);
+        }
+        catch
+        {
+            return false;
         }
     }
 

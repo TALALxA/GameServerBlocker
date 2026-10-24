@@ -3,7 +3,7 @@
 ; Application: GameServer Blocker
 
 #define MyAppName "GameServer Blocker"
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.0.2"
 #define MyAppPublisher "Talal"
 #define MyAppExeName "GameServerBlocker.exe"
 #define MyElevatedExeName "GameServerBlocker.Elevated.exe"
@@ -333,7 +333,7 @@ begin
         Exec(AppDir + '\{#MyElevatedExeName}', '--clear-all', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
       end;
       // Failsafe: Run powershell to remove any remaining GameServerBlocker rules
-      Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-NetFirewallRule -Name ''GameServerBlocker_*'' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "@(Get-NetFirewallRule -DisplayGroup ''GameServerBlocker'' -ErrorAction SilentlyContinue; Get-NetFirewallRule -DisplayName ''GameServerBlocker*'' -ErrorAction SilentlyContinue) | Remove-NetFirewallRule -ErrorAction SilentlyContinue"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     end;
 
     // 3. Ensure elevated worker and any residual instances are completely terminated

@@ -41,7 +41,7 @@ By dynamically managing Windows Firewall rules at the game binary level, GameSer
 
 ## Installation & Download
 
-1. Download the latest installer (`GameServer Blocker v1.0.1.exe`) from [GitHub Releases](https://github.com/TALALxA/GameServerBlocker/releases/latest).
+1. Download the latest installer (`GameServer Blocker v1.0.2.exe`) from [GitHub Releases](https://github.com/TALALxA/GameServerBlocker/releases/latest).
 2. Run the setup wizard and follow the on-screen instructions.
 3. Launch **GameServer Blocker** from your Start Menu or Desktop shortcut.
 
@@ -86,7 +86,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1
 - **`GameServerBlocker.Infrastructure`**: Windows Firewall COM interop (`INetFwPolicy2`), dynamic data feeds (GCP, SDR, AWS), game locators, rolling file logging, and Windows startup registry management.
 - **`GameServerBlocker.Elevated`**: On-demand elevated IPC worker executable running with `requireAdministrator` to execute firewall changes without restarting the main app.
 - **`GameServerBlocker.App`**: Modern WPF MVVM client featuring immersive dark mode, custom title bar, system tray manager, and settings.
-- **`GameServerBlocker.Core.Tests`**: Comprehensive unit test suite with 100% pass rate (315 tests).
+- **`GameServerBlocker.Core.Tests`**: Comprehensive unit test suite with 100% pass rate (332 tests).
 
 ---
 

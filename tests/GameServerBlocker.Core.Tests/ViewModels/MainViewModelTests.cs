@@ -38,12 +38,12 @@ public class MainViewModelTests
         public Task<FirewallApplyResult> ApplyProfileAsync(
             BlockingProfile profile,
             IReadOnlyList<CloudPrefix> targetPrefixes,
-            string overwatchExecutablePath,
+            string gameExecutablePath,
             CancellationToken cancellationToken = default)
         {
             LastAppliedProfile = profile;
             LastAppliedPrefixes = targetPrefixes;
-            LastAppliedExePath = overwatchExecutablePath;
+            LastAppliedExePath = gameExecutablePath;
 
             if (ApplyResultToReturn != null)
                 return Task.FromResult(ApplyResultToReturn);

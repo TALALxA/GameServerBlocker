@@ -104,7 +104,7 @@ CRITICAL: Every window in this application (both existing windows and any new wi
 - Never introduce non-ASCII characters or multibyte UTF-8 sequences. Always use standard ASCII equivalents.
 
 ## 8. Testing & Build Integrity
-- Zero test failures permitted: All unit tests in GameServerBlocker.Core.Tests must pass 100% (currently 315 tests).
+- Zero test failures permitted: All unit tests in GameServerBlocker.Core.Tests must pass 100% (currently 332 tests).
 - All published outputs (publish/) must be refreshed when building or modifying application code.
 
 ## 9. Game Assets & Logo Policy

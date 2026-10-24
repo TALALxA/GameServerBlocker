@@ -28,7 +28,7 @@ public interface IFirewallService
     Task<FirewallApplyResult> ApplyProfileAsync(
         BlockingProfile profile,
         IReadOnlyList<CloudPrefix> targetPrefixes,
-        string overwatchExecutablePath,
+        string gameExecutablePath,
         CancellationToken cancellationToken = default);
 
     /// <summary>

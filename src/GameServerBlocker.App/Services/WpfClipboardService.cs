@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 
 namespace GameServerBlocker.App.Services;
@@ -9,6 +11,17 @@ public sealed class WpfClipboardService : IClipboardService
 {
     public void SetText(string text)
     {
-        Clipboard.SetDataObject(text, true);
+        for (int i = 0; i < 3; i++)
+        {
+            try
+            {
+                Clipboard.SetDataObject(text, true);
+                return;
+            }
+            catch (COMException) when (i < 2)
+            {
+                Thread.Sleep(50);
+            }
+        }
     }
 }

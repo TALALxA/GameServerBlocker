@@ -75,7 +75,7 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
   - src/GameServerBlocker.Infrastructure: Windows Firewall COM adapter (INetFwPolicy2), HTTP data services, game locators, settings storage, file logging, and Windows startup registry service.
   - src/GameServerBlocker.Elevated: On-demand elevated IPC worker executable running with requireAdministrator to execute firewall modifications without restarting the main app.
   - src/GameServerBlocker.App: Modern WPF MVVM client using CommunityToolkit.Mvvm, custom dark title bar, system tray manager, and settings views.
-  - tests/GameServerBlocker.Core.Tests: Comprehensive xUnit test suite (315 unit tests, 100% passing).
+  - tests/GameServerBlocker.Core.Tests: Comprehensive xUnit test suite (332 unit tests, 100% passing).
 
 ### Windows Firewall COM & Elevated IPC
 - COM Interop: Directly interfaces with INetFwPolicy2 and INetFwRule for high-performance rule management (< 30 ms per operation).
@@ -121,7 +121,7 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
 - Clean Operational Logging: Pure transient view events (such as game tab switching) are suppressed from log output to keep troubleshooting logs clean and actionable.
 
 ## 9. Current Status
-- Version: v1.0.1
+- Version: v1.0.2
 - Build: Release
 - Test Suite: 332 / 332 unit tests passing (0 failures, 0 warnings)
 - Encoding: 100% pure ASCII verified

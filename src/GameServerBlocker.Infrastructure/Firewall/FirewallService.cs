@@ -70,17 +70,17 @@ public sealed class FirewallService : IFirewallService
     public async Task<FirewallApplyResult> ApplyProfileAsync(
         BlockingProfile profile,
         IReadOnlyList<CloudPrefix> targetPrefixes,
-        string overwatchExecutablePath,
+        string gameExecutablePath,
         CancellationToken cancellationToken = default)
     {
         if (_adapter.IsElevated)
         {
             _logger?.LogInformation("Applying server settings ({Profile})...", profile);
-            return _engine.ApplyProfile(profile, targetPrefixes, overwatchExecutablePath);
+            return _engine.ApplyProfile(profile, targetPrefixes, gameExecutablePath);
         }
 
         _logger?.LogInformation("Requesting permission to apply server settings ({Profile})...", profile);
-        var ruleSpecs = FirewallRuleChunker.CreateRuleSpecs(profile, "ipc", overwatchExecutablePath, targetPrefixes);
+        var ruleSpecs = FirewallRuleChunker.CreateRuleSpecs(profile, "ipc", gameExecutablePath, targetPrefixes);
         return await _workerClient.ExecuteFirewallTransactionAsync(profile, ruleSpecs, string.Empty, cancellationToken);
     }
 

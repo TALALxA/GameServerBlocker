@@ -18,7 +18,7 @@ public class WpfDiagnosticsDialogService : IDiagnosticsDialogService
     public void ShowDiagnosticsDialog()
     {
         var mainVm = _serviceProvider.GetService<MainViewModel>();
-        if (mainVm != null)
+        if (mainVm != null && !mainVm.IsSettingsViewActive)
         {
             mainVm.IsSettingsViewActive = true;
             if (mainVm.Diagnostics != null)
