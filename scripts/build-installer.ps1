@@ -125,7 +125,7 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-$outputExe = Get-ChildItem -Path $DistDir -Filter "GameServer Blocker*.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$outputExe = Get-ChildItem -Path $DistDir -Filter "GameServer*.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
 if ($outputExe) {
     $sizeMb = [math]::Round($outputExe.Length / 1MB, 2)
