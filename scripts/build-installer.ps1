@@ -115,7 +115,9 @@ if (-not $isccPath) {
 
 Write-Host "Using Inno Setup compiler: $isccPath" -ForegroundColor DarkGray
 
-if (-not (Test-Path $DistDir)) {
+if (Test-Path $DistDir) {
+    Get-ChildItem -Path $DistDir -Filter "GameServer*.exe" | Remove-Item -Force
+} else {
     New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
 }
 
