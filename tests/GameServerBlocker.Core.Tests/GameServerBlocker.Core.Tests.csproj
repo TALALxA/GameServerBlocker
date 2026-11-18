@@ -24,6 +24,7 @@
     <ProjectReference Include="..\..\src\GameServerBlocker.Core\GameServerBlocker.Core.csproj" />
     <ProjectReference Include="..\..\src\GameServerBlocker.Infrastructure\GameServerBlocker.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\GameServerBlocker.App\GameServerBlocker.App.csproj" />
+    <ProjectReference Include="..\..\src\GameServerBlocker.Elevated\GameServerBlocker.Elevated.csproj" />
   </ItemGroup>
   <PropertyGroup>
     <UseWPF>true</UseWPF>

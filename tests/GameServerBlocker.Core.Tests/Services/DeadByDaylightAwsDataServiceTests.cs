@@ -200,6 +200,69 @@ public class DeadByDaylightAwsDataServiceTests
         Assert.DoesNotContain(prefixes, p => p.Scope == "eu");
     }
 
+    [Fact]
+    public async Task GetFeedAsync_CancellationRequested_ThrowsOperationCanceledException()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var handler = new CancellableHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+        using var service = new DeadByDaylightAwsDataService(httpClient);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetFeedAsync(cancellationToken: cts.Token));
+    }
+
+    [Fact]
+    public async Task GetFeedAsync_TransientFailureThenRecovery_DoesNotPoisonCacheWithFallback()
+    {
+        var handler = new FlakyHttpMessageHandler(SampleAwsJson);
+        using var httpClient = new HttpClient(handler);
+        using var service = new DeadByDaylightAwsDataService(httpClient);
+
+        var firstFeed = await service.GetFeedAsync();
+        Assert.Equal("fallback-aws-ec2", firstFeed.SyncToken);
+        Assert.Null(service.LatestFeed);
+
+        handler.ShouldFail = false;
+        var recoveredFeed = await service.GetFeedAsync();
+        Assert.Equal("1791895626", recoveredFeed.SyncToken);
+        Assert.NotNull(service.LatestFeed);
+    }
+
+    private sealed class CancellableHttpMessageHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("Expected cancellation.");
+        }
+    }
+
+    private sealed class FlakyHttpMessageHandler : HttpMessageHandler
+    {
+        private readonly string _responseContent;
+        public bool ShouldFail { get; set; } = true;
+
+        public FlakyHttpMessageHandler(string responseContent)
+        {
+            _responseContent = responseContent;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (ShouldFail)
+            {
+                throw new HttpRequestException("Temporary outage.");
+            }
+
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(_responseContent, Encoding.UTF8, "application/json")
+            });
+        }
+    }
+
     private static DeadByDaylightAwsDataService CreateServiceWithSampleJson()
     {
         var handler = new TestHttpMessageHandler(SampleAwsJson);

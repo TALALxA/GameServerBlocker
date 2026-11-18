@@ -16,7 +16,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
     private readonly CancellationTokenSource _cts = new();
     private readonly ConcurrentDictionary<string, FileLogger> _loggers = new();
     private string _currentDate = DateTimeOffset.Now.ToString("yyyy-MM-dd");
-    private bool _disposed;
+    private int _disposed;
 
     public const int DefaultMaxRetentionDays = 3;
     public const int DefaultMaxLogFiles = 3;
@@ -124,20 +124,20 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
     public ILogger CreateLogger(string categoryName)
     {
-        return _loggers.GetOrAdd(categoryName, name => new FileLogger(name, EnqueueMessage));
+        return _loggers.GetOrAdd(categoryName, _ => new FileLogger(EnqueueMessage));
     }
 
     internal void EnqueueMessage(string message)
     {
-        if (!_disposed && !_logQueue.IsAddingCompleted)
+        if (Volatile.Read(ref _disposed) == 0 && !_logQueue.IsAddingCompleted)
         {
             try
             {
                 _logQueue.Add(message);
             }
-            catch (InvalidOperationException)
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
             {
-                // Queue was completed during shutdown
+                // Queue was completed or disposed during shutdown
             }
         }
     }
@@ -148,11 +148,13 @@ public sealed class FileLoggerProvider : ILoggerProvider
         {
             try
             {
-                CheckDayRollover();
-
                 if (_logQueue.TryTake(out var message, 1000, _cts.Token))
                 {
                     WriteToFile(message);
+                }
+                else
+                {
+                    CheckDayRollover();
                 }
             }
             catch (OperationCanceledException)
@@ -214,23 +216,25 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
 
         _logQueue.CompleteAdding();
         _cts.Cancel();
 
         try
         {
-            _workerThread.Join(500);
+            if (_workerThread.Join(1000))
+            {
+                _cts.Dispose();
+                _logQueue.Dispose();
+            }
         }
         catch
         {
-            // Ignore join timeouts
+            // Ignore join or disposal timeouts during shutdown
         }
 
-        _cts.Dispose();
-        _logQueue.Dispose();
         _loggers.Clear();
     }
 }

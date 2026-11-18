@@ -102,6 +102,7 @@ public partial class App : Application
             mainWindow.WindowState = WindowState.Minimized;
             mainWindow.ShowInTaskbar = false;
             mainWindow.Visibility = Visibility.Hidden;
+            mainWindow.InitializeForTrayStartup();
             logger.LogInformation("Application started in the system tray.");
         }
         else

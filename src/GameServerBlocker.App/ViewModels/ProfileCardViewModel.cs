@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GameServerBlocker.Core.Models;
 
@@ -41,18 +40,4 @@ public partial class ProfileCardViewModel : ObservableObject
     /// </summary>
     public static ProfileCardViewModel FromDefinition(ProfileDefinition def, bool isSelected = false, bool isActive = false) =>
         new(def.Profile, def.Title, def.Subtitle, def.Icon, isSelected, isActive);
-
-    /// <summary>
-    /// Creates the standard set of 4 server profile cards with clean, user-friendly metadata.
-    /// </summary>
-    public static ObservableCollection<ProfileCardViewModel> CreateDefaultCards() => new()
-    {
-        new(BlockingProfile.AllowAll, "Allow All Servers", "No regions blocked (default matchmaking)", isSelected: true, isActive: true),
-        new(BlockingProfile.MiddleEast, "Block Middle East", "Prevents matchmaking on Middle East servers"),
-        new(BlockingProfile.Asia, "Block Asia", "Prevents matchmaking on Asia servers"),
-        new(BlockingProfile.Europe, "Block Europe", "Prevents matchmaking on Europe servers"),
-        new(BlockingProfile.OutsideEurope, "Europe Only", "Blocks other regions to force EU matches"),
-        new(BlockingProfile.OutsideMiddleEast, "Middle East Only", "Blocks other regions to force ME matches"),
-        new(BlockingProfile.OutsideAsia, "Asia Only", "Blocks other regions to force Asia matches")
-    };
 }

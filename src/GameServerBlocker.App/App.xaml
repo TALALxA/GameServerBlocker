@@ -6,17 +6,12 @@
         <!-- Converters -->
         <converters:BoolToVisibilityConverter x:Key="BoolToVisConverter" />
         <converters:BoolToVisibilityConverter x:Key="InverseBoolToVisConverter" Invert="True" />
-        <converters:InverseBoolConverter x:Key="InverseBoolConverter" />
-        <converters:StringToVisibilityConverter x:Key="StringToVisConverter" />
 
         <!-- Theme Color Brushes -->
         <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#0F1117" />
         <SolidColorBrush x:Key="CardBackgroundBrush" Color="#181B26" />
         <SolidColorBrush x:Key="CardHoverBackgroundBrush" Color="#1F2435" />
-        <SolidColorBrush x:Key="CardSelectedBackgroundBrush" Color="#1C2337" />
         <SolidColorBrush x:Key="CardBorderBrush" Color="#282D3F" />
-        <SolidColorBrush x:Key="CardHoverBorderBrush" Color="#3E4661" />
-        <SolidColorBrush x:Key="CardSelectedBorderBrush" Color="#0078D4" />
 
         <!-- Unified Theme Accent Brushes (Windows Blue #0078D4) -->
         <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#0078D4" />
@@ -28,11 +23,6 @@
         <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F3F4F6" />
         <SolidColorBrush x:Key="SecondaryTextBrush" Color="#9CA3AF" />
         <SolidColorBrush x:Key="MutedTextBrush" Color="#6B7280" />
-
-        <!-- Active Badge Brushes -->
-        <SolidColorBrush x:Key="ActiveBadgeBgBrush" Color="#064E3B" />
-        <SolidColorBrush x:Key="ActiveBadgeBorderBrush" Color="#059669" />
-        <SolidColorBrush x:Key="ActiveBadgeTextBrush" Color="#34D399" />
 
         <!-- Warning / Amber Brushes -->
         <SolidColorBrush x:Key="WarningBgBrush" Color="#241E12" />
@@ -293,9 +283,7 @@
             </Setter>
         </Style>
 
-        <Style x:Key="GameNavRailButtonStyle" TargetType="Button" BasedOn="{StaticResource GameSidebarButtonStyle}" />
-
-        <!-- Custom Title Bar Action Button Style (Diagnostics, etc.) -->
+        <!-- Custom Title Bar Action Button Style (Settings, etc.) -->
         <Style x:Key="TitleBarActionButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="#181B26" />
             <Setter Property="Foreground" Value="#E5E7EB" />

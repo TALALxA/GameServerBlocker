@@ -1,8 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography.X509Certificates;
-using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using GameServerBlocker.Core.Interfaces;
@@ -15,6 +11,8 @@ namespace GameServerBlocker.Infrastructure.Locators;
 /// </summary>
 public sealed class OverwatchLocator : IOverwatchLocator, IGameLocator
 {
+    private static readonly string[] TargetProcessNames = ["Overwatch"];
+
     private readonly ISettingsService _settingsService;
     private readonly ILogger<OverwatchLocator>? _logger;
     private readonly ConcurrentDictionary<string, byte> _loggedPaths = new(StringComparer.OrdinalIgnoreCase);
@@ -58,6 +56,8 @@ public sealed class OverwatchLocator : IOverwatchLocator, IGameLocator
             AddIfValid(customPath, OverwatchInstallSource.CustomBrowse, "Custom Path");
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         // 2. Currently running Overwatch process
         var processPath = TryGetRunningProcessPath();
         if (processPath != null)
@@ -65,11 +65,15 @@ public sealed class OverwatchLocator : IOverwatchLocator, IGameLocator
             AddIfValid(processPath, OverwatchInstallSource.RunningProcess, "Running Process");
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         // 3. Windows Uninstall Registry (Battle.net)
         foreach (var registryPath in FindBattleNetFromRegistry())
         {
             AddIfValid(registryPath, OverwatchInstallSource.BattleNetRegistry, "Battle.net (Registry)");
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         // 4. Steam installation and library folders
         foreach (var steamPath in FindFromSteamLibraries())
@@ -125,13 +129,7 @@ public sealed class OverwatchLocator : IOverwatchLocator, IGameLocator
             if (!fileName.Equals("Overwatch.exe", StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            // Optional Authenticode verification if signed
-            if (HasAuthenticodeCertificate(path))
-            {
-                return IsSignedByBlizzard(path);
-            }
-
-            return true;
+            return AuthenticodeVerifier.IsUnsignedOrSignedBy(path, "Blizzard Entertainment");
         }
         catch (Exception ex)
         {
@@ -144,23 +142,13 @@ public sealed class OverwatchLocator : IOverwatchLocator, IGameLocator
     {
         try
         {
-            var processes = Process.GetProcessesByName("Overwatch");
-            foreach (var proc in processes)
-            {
-                using (proc)
-                {
-                    var path = ProcessPathQuery.TryGetProcessPath(proc);
-                    if (path != null && ValidatePath(path))
-                        return path;
-                }
-            }
+            return ProcessPathQuery.TryGetRunningProcessPath(TargetProcessNames, ValidatePath);
         }
         catch (Exception ex)
         {
             _logger?.LogDebug(ex, "Error checking running Overwatch processes.");
+            return null;
         }
-
-        return null;
     }
 
     private IEnumerable<string> FindBattleNetFromRegistry()
@@ -223,32 +211,4 @@ public sealed class OverwatchLocator : IOverwatchLocator, IGameLocator
             Path.Combine(programFiles, "Overwatch", "Overwatch.exe")
         ];
     }
-
-#pragma warning disable SYSLIB0057 // X509Certificate.CreateFromSignedFile is necessary for PE Authenticode signatures
-    private static bool HasAuthenticodeCertificate(string path)
-    {
-        try
-        {
-            using var cert = X509Certificate.CreateFromSignedFile(path);
-            return cert != null;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private static bool IsSignedByBlizzard(string path)
-    {
-        try
-        {
-            using var cert = X509Certificate.CreateFromSignedFile(path);
-            return cert.Subject.Contains("Blizzard Entertainment", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return true; // Don't block if signature parsing is unsupported in environment
-        }
-    }
-#pragma warning restore SYSLIB0057
 }

@@ -39,42 +39,52 @@ public static class Program
         // 2. Set up logging & DI
         var services = new ServiceCollection();
         services.AddGameServerBlockerInfrastructure();
-        var serviceProvider = services.BuildServiceProvider();
+        using var serviceProvider = services.BuildServiceProvider();
 
         var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("GameServerBlocker.Elevated");
         logger.LogInformation("Administrator helper started.");
 
         // 3. Command-line flags
-        if (args.Length > 0 && args[0].Equals("--ping", StringComparison.OrdinalIgnoreCase))
+        if (args.Length > 0)
         {
-            Console.WriteLine("PONG");
-            return 0;
-        }
+            var flag = args[0];
+            if (flag.Equals("--ping", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.WriteLine("PONG");
+                return 0;
+            }
 
-        if (args.Length > 0 && args[0].Equals("--status", StringComparison.OrdinalIgnoreCase))
-        {
-            Console.WriteLine("ELEVATED_READY");
-            return 0;
-        }
+            if (flag.Equals("--status", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.WriteLine("ELEVATED_READY");
+                return 0;
+            }
 
-        if (args.Length > 0 && args[0].Equals("--clear-all", StringComparison.OrdinalIgnoreCase))
-        {
-            var adapter = serviceProvider.GetRequiredService<IFirewallPolicyAdapter>();
-            var engine = new FirewallTransactionEngine(adapter, serviceProvider.GetService<ILogger<FirewallTransactionEngine>>());
-            var result = engine.ClearAllRules();
-            logger.LogInformation("All servers allowed.");
-            Console.WriteLine($"CLEARED:{result.RulesDeleted}");
-            return result.Success ? 0 : 1;
-        }
+            if (flag.Equals("--clear-all", StringComparison.OrdinalIgnoreCase))
+            {
+                var adapter = serviceProvider.GetRequiredService<IFirewallPolicyAdapter>();
+                var engine = new FirewallTransactionEngine(adapter, serviceProvider.GetService<ILogger<FirewallTransactionEngine>>());
+                var result = engine.ClearAllRules();
+                logger.LogInformation("All servers allowed.");
+                Console.WriteLine($"CLEARED:{result.RulesDeleted}");
+                return result.Success ? 0 : 1;
+            }
 
-        if (args.Length > 0 && args[0].Equals("--reconcile", StringComparison.OrdinalIgnoreCase))
-        {
-            var adapter = serviceProvider.GetRequiredService<IFirewallPolicyAdapter>();
-            var engine = new FirewallTransactionEngine(adapter, serviceProvider.GetService<ILogger<FirewallTransactionEngine>>());
-            engine.ReconcileStartupState();
-            logger.LogInformation("Firewall rules verified.");
-            Console.WriteLine("RECONCILED");
-            return 0;
+            if (flag.Equals("--reconcile", StringComparison.OrdinalIgnoreCase))
+            {
+                var adapter = serviceProvider.GetRequiredService<IFirewallPolicyAdapter>();
+                var engine = new FirewallTransactionEngine(adapter, serviceProvider.GetService<ILogger<FirewallTransactionEngine>>());
+                engine.ReconcileStartupState();
+                logger.LogInformation("Firewall rules verified.");
+                Console.WriteLine("RECONCILED");
+                return 0;
+            }
+
+            if (!flag.Equals("--server", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.Error.WriteLine($"[GameServerBlocker-Elevated] Error: Unknown argument '{flag}'.");
+                return 1;
+            }
         }
 
         // 4. Run Named Pipe IPC Server with ACL allowing unelevated client access
@@ -123,8 +133,8 @@ public static class Program
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             await serverStream.WaitForConnectionAsync(cts.Token);
 
-            using var reader = new StreamReader(serverStream);
-            using var writer = new StreamWriter(serverStream) { AutoFlush = true };
+            using var reader = new StreamReader(serverStream, leaveOpen: true);
+            using var writer = new StreamWriter(serverStream, leaveOpen: true) { AutoFlush = true };
 
             var requestLine = await reader.ReadLineAsync(cts.Token);
             if (string.IsNullOrWhiteSpace(requestLine))
@@ -134,84 +144,16 @@ public static class Program
             }
 
             var request = JsonSerializer.Deserialize<IpcRequest>(requestLine);
-            if (request == null)
+            if (request == null || string.IsNullOrWhiteSpace(request.Command))
             {
                 logger.LogWarning("Received invalid request.");
                 return 1;
             }
 
-            logger.LogInformation("Applying server settings ({Profile})...", request.Profile);
-
             var adapter = serviceProvider.GetRequiredService<IFirewallPolicyAdapter>();
             var engine = new FirewallTransactionEngine(adapter, serviceProvider.GetService<ILogger<FirewallTransactionEngine>>());
 
-            IpcResponse response;
-
-            switch (request.Command.ToLowerInvariant())
-            {
-                case "ping":
-                    response = new IpcResponse { Success = true, Message = "PONG" };
-                    break;
-
-                case "allowall":
-                    if (!IsValidProgramPath(request.ProgramPath))
-                    {
-                        logger.LogWarning("Unauthorized game executable path: {Path}", request.ProgramPath);
-                        response = new IpcResponse { Success = false, Message = "Unauthorized game executable path." };
-                        break;
-                    }
-
-                    var allowResult = engine.ClearRulesForProgram(request.ProgramPath);
-                    response = new IpcResponse
-                    {
-                        Success = allowResult.Success,
-                        Message = allowResult.Message,
-                        ActiveProfile = allowResult.ActiveProfile,
-                        RulesCreated = allowResult.RulesCreated,
-                        RulesDeleted = allowResult.RulesDeleted,
-                        ErrorDetails = allowResult.ErrorDetails
-                    };
-                    break;
-
-                case "reconcile":
-                    engine.ReconcileStartupState();
-                    response = new IpcResponse { Success = true, Message = "Startup state reconciled." };
-                    break;
-
-                case "applyprofile":
-                    if (!IsValidProgramPath(request.ProgramPath))
-                    {
-                        logger.LogWarning("Unauthorized game executable path: {Path}", request.ProgramPath);
-                        response = new IpcResponse { Success = false, Message = "Unauthorized game executable path." };
-                        break;
-                    }
-
-                    var targetPrefixes = new List<CloudPrefix>();
-                    foreach (var p in request.Prefixes)
-                    {
-                        if (IPNetwork.TryParse(p, out var net))
-                        {
-                            bool isV6 = net.BaseAddress.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6;
-                            targetPrefixes.Add(new CloudPrefix(net, string.Empty, "Google Cloud", isV6));
-                        }
-                    }
-
-                    var applyResult = engine.ApplyProfile(request.Profile, targetPrefixes, request.ProgramPath ?? string.Empty);
-                    response = new IpcResponse
-                    {
-                        Success = applyResult.Success,
-                        Message = applyResult.Message,
-                        ActiveProfile = applyResult.ActiveProfile,
-                        RulesCreated = applyResult.RulesCreated,
-                        RulesDeleted = applyResult.RulesDeleted,
-                        ErrorDetails = applyResult.ErrorDetails
-                    };
-                    break;
-
-                default:
-                    response = new IpcResponse { Success = false, Message = $"Unknown command '{request.Command}'" };
-                    break;
-            }
+            IpcResponse response = ExecuteRequest(request, engine, logger);
 
             var responseJson = JsonSerializer.Serialize(response);
             await writer.WriteLineAsync(responseJson.AsMemory(), cts.Token);
@@ -231,14 +173,75 @@ public static class Program
         }
     }
 
-    private static bool IsValidProgramPath(string? path)
+    internal static IpcResponse ExecuteRequest(
+        IpcRequest request,
+        FirewallTransactionEngine engine,
+        ILogger? logger = null)
+    {
+        switch (request.Command.Trim().ToLowerInvariant())
+        {
+            case "ping":
+                return new IpcResponse { Success = true, Message = "PONG" };
+
+            case "allowall":
+                logger?.LogInformation("Allowing all servers...");
+                if (!IsValidProgramPath(request.ProgramPath, allowEmpty: true))
+                {
+                    logger?.LogWarning("Unauthorized game executable path: {Path}", request.ProgramPath);
+                    return new IpcResponse { Success = false, Message = "Unauthorized game executable path." };
+                }
+
+                var cleanAllowPath = string.IsNullOrWhiteSpace(request.ProgramPath)
+                    ? null
+                    : request.ProgramPath.Trim().Trim('\"');
+                var allowResult = engine.ClearRulesForProgram(cleanAllowPath);
+                return IpcResponse.FromApplyResult(allowResult);
+
+            case "reconcile":
+                logger?.LogInformation("Reconciling startup firewall rules...");
+                engine.ReconcileStartupState();
+                return new IpcResponse { Success = true, Message = "Startup state reconciled." };
+
+            case "applyprofile":
+                logger?.LogInformation("Applying server settings ({Profile})...", request.Profile);
+                if (!IsValidProgramPath(request.ProgramPath, allowEmpty: false))
+                {
+                    logger?.LogWarning("Unauthorized game executable path: {Path}", request.ProgramPath);
+                    return new IpcResponse { Success = false, Message = "Unauthorized game executable path." };
+                }
+
+                var targetPrefixes = new List<CloudPrefix>(request.Prefixes.Count);
+                foreach (var p in request.Prefixes)
+                {
+                    if (!IPNetwork.TryParse(p, out var net))
+                    {
+                        logger?.LogWarning("Rejected invalid server address prefix: {Prefix}", p);
+                        return new IpcResponse { Success = false, Message = "Invalid server address specification." };
+                    }
+
+                    bool isV6 = net.BaseAddress.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6;
+                    targetPrefixes.Add(new CloudPrefix(net, string.Empty, "Firewall", isV6));
+                }
+
+                var applyResult = engine.ApplyProfile(request.Profile, targetPrefixes, request.ProgramPath!.Trim().Trim('\"'));
+                return IpcResponse.FromApplyResult(applyResult);
+
+            default:
+                return new IpcResponse { Success = false, Message = $"Unknown command '{request.Command}'" };
+        }
+    }
+
+    internal static bool IsValidProgramPath(string? path, bool allowEmpty)
     {
         if (string.IsNullOrWhiteSpace(path))
-            return true;
+            return allowEmpty;
 
         try
         {
             var cleanPath = path.Trim().Trim('\"');
+            if (!Path.IsPathFullyQualified(cleanPath))
+                return false;
+
             var fileName = Path.GetFileName(cleanPath);
             return AllowedExecutableNames.Contains(fileName);
         }

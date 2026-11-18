@@ -1,6 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
-using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging;
 using GameServerBlocker.Core.Interfaces;
 using GameServerBlocker.Core.Models;
@@ -13,6 +11,8 @@ namespace GameServerBlocker.Infrastructure.Locators;
 /// </summary>
 public sealed class DeadByDaylightLocator : IGameLocator
 {
+    private static readonly string[] TargetProcessNames = ["DeadByDaylight-Win64-Shipping", "DeadByDaylight"];
+
     private readonly ISettingsService _settingsService;
     private readonly ILogger<DeadByDaylightLocator>? _logger;
     private readonly ConcurrentDictionary<string, byte> _loggedPaths = new(StringComparer.OrdinalIgnoreCase);
@@ -55,12 +55,16 @@ public sealed class DeadByDaylightLocator : IGameLocator
             AddIfValid(dbdSettings.CustomExecutablePath, GameInstallSource.CustomBrowse, "Custom Path");
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         // 2. Currently running Dead by Daylight process
         var processPath = TryGetRunningProcessPath();
         if (processPath != null)
         {
             AddIfValid(processPath, GameInstallSource.RunningProcess, "Running Process");
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         // 3. Steam installation and library folders
         foreach (var steamPath in FindFromSteamLibraries())
@@ -116,12 +120,7 @@ public sealed class DeadByDaylightLocator : IGameLocator
             if (!isDbdBinary)
                 return false;
 
-            if (HasAuthenticodeCertificate(path))
-            {
-                return IsSignedByBehaviour(path);
-            }
-
-            return true;
+            return AuthenticodeVerifier.IsUnsignedOrSignedBy(path, "Behaviour", "Starbreeze", "EasyAntiCheat");
         }
         catch (Exception ex)
         {
@@ -134,27 +133,13 @@ public sealed class DeadByDaylightLocator : IGameLocator
     {
         try
         {
-            string[] targetProcessNames = ["DeadByDaylight-Win64-Shipping", "DeadByDaylight"];
-            foreach (var procName in targetProcessNames)
-            {
-                var processes = Process.GetProcessesByName(procName);
-                foreach (var proc in processes)
-                {
-                    using (proc)
-                    {
-                        var path = ProcessPathQuery.TryGetProcessPath(proc);
-                        if (path != null && ValidatePath(path))
-                            return path;
-                    }
-                }
-            }
+            return ProcessPathQuery.TryGetRunningProcessPath(TargetProcessNames, ValidatePath);
         }
         catch (Exception ex)
         {
             _logger?.LogDebug(ex, "Error checking running Dead by Daylight processes.");
+            return null;
         }
-
-        return null;
     }
 
     private IEnumerable<string> FindFromSteamLibraries()
@@ -213,37 +198,4 @@ public sealed class DeadByDaylightLocator : IGameLocator
             Path.Combine(programFiles, "Steam", "steamapps", "common", "Dead by Daylight", "DeadByDaylight.exe")
         ];
     }
-
-#pragma warning disable SYSLIB0057
-    private static bool HasAuthenticodeCertificate(string path)
-    {
-        try
-        {
-            using var cert = X509Certificate.CreateFromSignedFile(path);
-            return cert != null;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private static bool IsSignedByBehaviour(string path)
-    {
-        try
-        {
-            using var cert = X509Certificate.CreateFromSignedFile(path);
-            if (cert == null) return true;
-
-            var subject = cert.Subject ?? string.Empty;
-            return subject.Contains("Behaviour", StringComparison.OrdinalIgnoreCase)
-                || subject.Contains("Starbreeze", StringComparison.OrdinalIgnoreCase)
-                || subject.Contains("EasyAntiCheat", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return true;
-        }
-    }
-#pragma warning restore SYSLIB0057
 }

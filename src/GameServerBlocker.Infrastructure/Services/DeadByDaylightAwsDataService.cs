@@ -11,7 +11,7 @@ namespace GameServerBlocker.Infrastructure.Services;
 /// Retrieves and validates Amazon Web Services (AWS) EC2 IP prefixes used by Dead by Daylight dedicated servers (AWS GameLift).
 /// Directly processes ranges in memory via HTTPS without writing raw JSON files to disk.
 /// </summary>
-public sealed class DeadByDaylightAwsDataService : IServerDataSource
+public sealed class DeadByDaylightAwsDataService : IServerDataSource, IDisposable
 {
     public const string AwsIpRangesUrl = "https://ip-ranges.amazonaws.com/ip-ranges.json";
     private const int MaxResponseBytes = 10 * 1024 * 1024; // 10 MB ceiling
@@ -23,18 +23,18 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
     };
 
     private readonly HttpClient _httpClient;
+    private readonly bool _ownsHttpClient;
     private readonly ILogger<DeadByDaylightAwsDataService>? _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private CloudFeed? _cachedFeed;
+    private bool _disposed;
 
     public DeadByDaylightAwsDataService(
         HttpClient? httpClient = null,
         ILogger<DeadByDaylightAwsDataService>? logger = null)
     {
-        _httpClient = httpClient ?? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false })
-        {
-            Timeout = TimeSpan.FromSeconds(25)
-        };
+        _ownsHttpClient = httpClient == null;
+        _httpClient = httpClient ?? HttpFeedReader.CreateDefaultHttpClient();
         _logger = logger;
     }
 
@@ -70,15 +70,13 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
 
             try
             {
-                using var response = await _httpClient.GetAsync(AwsIpRangesUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-                response.EnsureSuccessStatusCode();
+                var jsonBytes = await HttpFeedReader.FetchBoundedBytesAsync(
+                    _httpClient,
+                    AwsIpRangesUrl,
+                    MaxResponseBytes,
+                    cancellationToken);
 
-                if (response.Content.Headers.ContentLength > MaxResponseBytes)
-                {
-                    throw new InvalidOperationException($"AWS response length {response.Content.Headers.ContentLength} exceeds 10MB ceiling.");
-                }
-
-                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using var stream = new MemoryStream(jsonBytes, writable: false);
                 var parsed = await ParseAwsIpRangesStreamAsync(stream, cancellationToken);
 
                 _cachedFeed = parsed;
@@ -86,7 +84,7 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
 
                 return parsed;
             }
-            catch (Exception ex) when (_cachedFeed != null || GetFallbackPrefixes().Count > 0)
+            catch (Exception ex) when (ex is not OperationCanceledException && (_cachedFeed != null || GetFallbackPrefixes().Count > 0))
             {
                 if (_cachedFeed != null)
                 {
@@ -95,9 +93,7 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
                 }
 
                 _logger?.LogWarning(ex, "Could not reach server data endpoint. Using offline backup data.");
-                var fallbackFeed = CreateFallbackFeed();
-                _cachedFeed = fallbackFeed;
-                return fallbackFeed;
+                return CreateFallbackFeed();
             }
         }
         finally
@@ -338,8 +334,17 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource
 
         [JsonPropertyName("service")]
         public string? Service { get; set; }
+    }
 
-        [JsonPropertyName("network_border_group")]
-        public string? NetworkBorderGroup { get; set; }
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+
+        if (_ownsHttpClient)
+        {
+            _httpClient.Dispose();
+        }
+        _lock.Dispose();
     }
 }

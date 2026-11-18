@@ -136,4 +136,48 @@ public class GoogleCloudDataServiceTests
         Assert.DoesNotContain(outsideEurope, p => p.Scope.StartsWith("europe-"));
         Assert.DoesNotContain(outsideEurope, p => p.Scope == "global");
     }
+
+    [Fact]
+    public async Task GetPrefixesAsync_ChunkedResponseExceedingCeilingWithoutContentLength_ThrowsCloudFeedValidationException()
+    {
+        var handler = new OversizedNoContentLengthHandler(6 * 1024 * 1024);
+        using var client = new HttpClient(handler);
+        using var service = new GoogleCloudDataService(client);
+
+        await Assert.ThrowsAsync<CloudFeedValidationException>(() => service.GetPrefixesAsync());
+    }
+
+    [Fact]
+    public async Task GetPrefixesAsync_CancellationRequested_ThrowsOperationCanceledException()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var handler = new MockHttpMessageHandler(HttpStatusCode.OK, CreateValidFeedPayload());
+        using var client = new HttpClient(handler);
+        using var service = new GoogleCloudDataService(client);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetPrefixesAsync(cancellationToken: cts.Token));
+    }
+
+    private sealed class OversizedNoContentLengthHandler : HttpMessageHandler
+    {
+        private readonly int _sizeBytes;
+
+        public OversizedNoContentLengthHandler(int sizeBytes)
+        {
+            _sizeBytes = sizeBytes;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var stream = new MemoryStream(new byte[_sizeBytes]);
+            var content = new StreamContent(stream);
+            content.Headers.ContentLength = null;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = content
+            });
+        }
+    }
 }

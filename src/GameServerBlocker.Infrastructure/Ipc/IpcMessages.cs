@@ -34,4 +34,15 @@ public record IpcResponse
         Message: Message,
         RequiresElevation: RequiresElevation,
         ErrorDetails: ErrorDetails);
+
+    public static IpcResponse FromApplyResult(FirewallApplyResult result) => new()
+    {
+        Success = result.Success,
+        Message = result.Message,
+        ActiveProfile = result.ActiveProfile,
+        RulesCreated = result.RulesCreated,
+        RulesDeleted = result.RulesDeleted,
+        RequiresElevation = result.RequiresElevation,
+        ErrorDetails = result.ErrorDetails
+    };
 }

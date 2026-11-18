@@ -17,4 +17,8 @@
     <Description>GameServer Blocker Elevated Worker</Description>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameServerBlocker.Core.Tests" />
+  </ItemGroup>
+
 </Project>

@@ -27,8 +27,6 @@ public partial class MainWindow : Window
     private static extern bool GetMonitorInfo(IntPtr hMonitor, MONITORINFO lpmi);
 
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-    private const string RestoreWindowMessageName = "GameServerBlocker_RestoreWindow_Message";
-    public const string ExitApplicationMessageName = "GameServerBlocker_Exit_Message";
     private const int WM_GETMINMAXINFO = 0x0024;
     private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
 
@@ -73,6 +71,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private readonly Services.TrayIconManager? _trayIconManager;
     private readonly Core.Interfaces.ISettingsService? _settingsService;
+    private Task? _initializeTask;
     private bool _isExplicitExit;
     private bool _hasShownTrayNotice;
 
@@ -87,7 +86,7 @@ public partial class MainWindow : Window
         _settingsService = settingsService;
 
         DataContext = viewModel;
-        Loaded += async (_, _) => await viewModel.InitializeAsync();
+        Loaded += async (_, _) => await EnsureViewModelInitializedAsync();
     }
 
     /// <summary>
@@ -95,6 +94,24 @@ public partial class MainWindow : Window
     /// </summary>
     public MainWindow() : this(App.Services?.GetService<MainViewModel>() ?? null!)
     {
+    }
+
+    /// <summary>
+    /// Ensures the Win32 window handle, WndProc hooks, tray icon, and ViewModel initialization run
+    /// even when started hidden directly into the system tray (--minimized).
+    /// </summary>
+    public void InitializeForTrayStartup()
+    {
+        new WindowInteropHelper(this).EnsureHandle();
+        _ = EnsureViewModelInitializedAsync();
+    }
+
+    private Task EnsureViewModelInitializedAsync()
+    {
+        if (_viewModel == null)
+            return Task.CompletedTask;
+
+        return _initializeTask ??= _viewModel.InitializeAsync();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -118,8 +135,8 @@ public partial class MainWindow : Window
             // Hook message loop for single-instance restore broadcasts and uninstaller exit signals
             try
             {
-                _restoreWindowMsg = RegisterWindowMessage(RestoreWindowMessageName);
-                _exitWindowMsg = RegisterWindowMessage(ExitApplicationMessageName);
+                _restoreWindowMsg = RegisterWindowMessage(App.RestoreWindowMessageName);
+                _exitWindowMsg = RegisterWindowMessage(App.ExitApplicationMessageName);
                 var source = HwndSource.FromHwnd(hwnd);
                 source?.AddHook(WndProc);
             }
@@ -165,15 +182,16 @@ public partial class MainWindow : Window
         if (monitor != IntPtr.Zero)
         {
             var monitorInfo = new MONITORINFO();
-            GetMonitorInfo(monitor, monitorInfo);
+            if (GetMonitorInfo(monitor, monitorInfo))
+            {
+                RECT rcWorkArea = monitorInfo.rcWork;
+                RECT rcMonitorArea = monitorInfo.rcMonitor;
 
-            RECT rcWorkArea = monitorInfo.rcWork;
-            RECT rcMonitorArea = monitorInfo.rcMonitor;
-
-            mmi.ptMaxPosition.x = Math.Abs(rcWorkArea.left - rcMonitorArea.left);
-            mmi.ptMaxPosition.y = Math.Abs(rcWorkArea.top - rcMonitorArea.top);
-            mmi.ptMaxSize.x = Math.Abs(rcWorkArea.right - rcWorkArea.left);
-            mmi.ptMaxSize.y = Math.Abs(rcWorkArea.bottom - rcWorkArea.top);
+                mmi.ptMaxPosition.x = Math.Abs(rcWorkArea.left - rcMonitorArea.left);
+                mmi.ptMaxPosition.y = Math.Abs(rcWorkArea.top - rcMonitorArea.top);
+                mmi.ptMaxSize.x = Math.Abs(rcWorkArea.right - rcWorkArea.left);
+                mmi.ptMaxSize.y = Math.Abs(rcWorkArea.bottom - rcWorkArea.top);
+            }
         }
 
         // Lock minimum resize tracking size to MinWidth and MinHeight scaled to monitor DPI
@@ -238,7 +256,7 @@ public partial class MainWindow : Window
         _isExplicitExit = true;
         _trayIconManager?.Dispose();
         Close();
-        Application.Current.Shutdown();
+        Application.Current?.Shutdown();
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e)

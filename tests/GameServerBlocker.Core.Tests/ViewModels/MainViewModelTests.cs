@@ -1340,6 +1340,37 @@ public class MainViewModelTests
         Assert.Contains("No server ranges were found", vm.ErrorMessage);
         Assert.Null(firewall.LastAppliedProfile); // Firewall service was not invoked with 0 prefixes!
     }
+
+    [Fact]
+    public async Task SelectGameAsync_RapidSwitchBackToOriginalGame_LastSelectionWins()
+    {
+        var (vm, _, locator, _, settings, _) = CreateSut();
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        var task1 = vm.SelectGameAsync("deadlock");
+        var task2 = vm.SelectGameAsync("overwatch");
+        await Task.WhenAll(task1, task2);
+
+        Assert.Equal("overwatch", vm.SelectedGameId);
+        Assert.True(vm.IsOverwatchSelected);
+        Assert.False(vm.IsDeadlockSelected);
+        Assert.Equal("overwatch", settings.Current.SelectedGameId);
+    }
+
+    [Fact]
+    public void UpdateStaleSettingsCommand_CanExecute_ReflectsBusyAndActiveProfile()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+
+        Assert.False(vm.UpdateStaleSettingsCommand.CanExecute(null));
+
+        vm.ActiveProfile = BlockingProfile.MiddleEast;
+        Assert.True(vm.UpdateStaleSettingsCommand.CanExecute(null));
+
+        vm.IsBusy = true;
+        Assert.False(vm.UpdateStaleSettingsCommand.CanExecute(null));
+    }
 }
 
 

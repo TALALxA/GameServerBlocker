@@ -144,6 +144,24 @@ public class SettingsServiceTests : IDisposable
         Assert.True(File.Exists(_settingsFile));
     }
 
+    [Fact]
+    public async Task UpdateAsync_CalledBeforeLoadAsync_LoadsExistingSettingsBeforeUpdating()
+    {
+        var initialService = new JsonSettingsService(_settingsFile);
+        await initialService.SaveAsync(new AppSettings
+        {
+            SelectedGameId = "deadlock",
+            MinimizeToTrayOnClose = false
+        });
+
+        using var freshService = new JsonSettingsService(_settingsFile);
+        var updated = await freshService.UpdateAsync(s => s with { StartWithWindows = true });
+
+        Assert.Equal("deadlock", updated.SelectedGameId);
+        Assert.False(updated.MinimizeToTrayOnClose);
+        Assert.True(updated.StartWithWindows);
+    }
+
 
     private class TestLogger<T> : ILogger<T>
     {

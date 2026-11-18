@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,8 +8,6 @@ using GameServerBlocker.App.Services;
 using GameServerBlocker.Core.Interfaces;
 using GameServerBlocker.Core.Models;
 using GameServerBlocker.Infrastructure.Firewall;
-using GameServerBlocker.Infrastructure.Locators;
-using GameServerBlocker.Infrastructure.Services;
 
 namespace GameServerBlocker.App.ViewModels;
 
@@ -18,7 +15,7 @@ namespace GameServerBlocker.App.ViewModels;
 /// Main ViewModel driving the user interface, multi-game switching (Overwatch 2, Deadlock),
 /// game locator detection, profile selection, transactional firewall updates, and staleness detection.
 /// </summary>
-public partial class MainViewModel : ObservableObject
+public partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly IFirewallService _firewallService;
     private readonly IGameRegistry _gameRegistry;
@@ -95,6 +92,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateStaleSettingsCommand))]
     [NotifyPropertyChangedFor(nameof(IsFirewallActive))]
     [NotifyPropertyChangedFor(nameof(FirewallStatusText))]
     [NotifyPropertyChangedFor(nameof(FirewallStatusTooltip))]
@@ -103,6 +101,8 @@ public partial class MainViewModel : ObservableObject
     private BlockingProfile _activeProfile = BlockingProfile.AllowAll;
 
     private bool _isSyncingProfile;
+    private int _selectGameGeneration;
+    private string? _pendingGameId;
 
     partial void OnActiveProfileChanged(BlockingProfile value)
     {
@@ -156,10 +156,6 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _selectedAllowOnlyRegion = string.Empty;
-
-    public IReadOnlyList<string> AvailableBlockRegions { get; } = new[] { "Asia", "Europe", "North America", "South America", "Oceania", "Middle East" };
-
-    public IReadOnlyList<string> AvailableAllowOnlyRegions { get; } = new[] { "Europe", "Asia", "Middle East" };
 
     public bool IsAllowAllSelected => SelectedFilterMode == ServerFilterMode.AllowAll;
     public bool IsBlockRegionSelected => SelectedFilterMode == ServerFilterMode.BlockRegion;
@@ -246,6 +242,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateStaleSettingsCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -346,20 +343,7 @@ public partial class MainViewModel : ObservableObject
             var initialGameId = string.IsNullOrWhiteSpace(settings.SelectedGameId) ? "overwatch" : settings.SelectedGameId;
             var targetGame = _gameRegistry.GetGame(initialGameId) ?? _gameRegistry.DefaultGame;
 
-            SelectedGame = targetGame;
-            SelectedGameId = targetGame.Id;
-            GameDisplayName = targetGame.DisplayName;
-            IsOverwatchSelected = targetGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase);
-            IsDeadlockSelected = targetGame.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase);
-            IsDeadByDaylightSelected = targetGame.Id.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase);
-
-            Diagnostics?.SetSelectedGame(targetGame.Id);
-
-            ProfileCards.Clear();
-            foreach (var def in targetGame.SupportedProfiles)
-            {
-                ProfileCards.Add(ProfileCardViewModel.FromDefinition(def));
-            }
+            SetSelectedGameMetadata(targetGame);
 
             // 3. Locate game executable
             await RefreshGameLocationAsync(cancellationToken);
@@ -372,23 +356,7 @@ public partial class MainViewModel : ObservableObject
             CheckGameRunningState();
 
             // 6. Staleness check if a blocking profile is active
-            if (ActiveProfile != BlockingProfile.AllowAll && settings.CheckStalenessOnStartup)
-            {
-                var initialGame = targetGame;
-                var initialProfile = ActiveProfile;
-                var initialPath = GameExecutablePath;
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        await CheckStalenessAsync(initialGame, initialProfile, initialPath, CancellationToken.None);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger?.LogDebug(ex, "Server update check skipped.");
-                    }
-                }, CancellationToken.None);
-            }
+            ScheduleStalenessCheckIfEnabled(targetGame, ActiveProfile, GameExecutablePath, settings.CheckStalenessOnStartup);
         }
         catch (Exception ex)
         {
@@ -407,38 +375,78 @@ public partial class MainViewModel : ObservableObject
         if (IsBusy) return;
 
         var targetGame = _gameRegistry.GetGame(gameId) ?? _gameRegistry.DefaultGame;
-        if (targetGame.Id.Equals(SelectedGameId, StringComparison.OrdinalIgnoreCase) && ProfileCards.Count > 0)
+        var currentOrPendingId = _pendingGameId ?? SelectedGameId;
+        if (targetGame.Id.Equals(currentOrPendingId, StringComparison.OrdinalIgnoreCase) && ProfileCards.Count > 0)
         {
             return;
         }
+
+        var generation = Interlocked.Increment(ref _selectGameGeneration);
+        _pendingGameId = targetGame.Id;
 
         DismissError();
         DismissStatus();
         DismissRegionWarning();
 
-        // 1. Resolve path and active firewall profile for target game first
-        var targetPath = await ResolveGameExecutablePathAsync(targetGame);
-        var detectedProfile = await _firewallService.GetActiveProfileAsync(targetPath);
+        try
+        {
+            // 1. Resolve path and active firewall profile for target game first
+            var targetPath = await ResolveGameExecutablePathAsync(targetGame);
+            var detectedProfile = await _firewallService.GetActiveProfileAsync(targetPath);
 
-        // 2. Publish new game and its state atomically in a single pass
+            if (generation != Volatile.Read(ref _selectGameGeneration))
+                return;
+
+            // 2. Publish new game and its state atomically in a single pass
+            SetSelectedGameMetadata(targetGame);
+            ApplyGameExecutableState(targetGame, targetPath);
+
+            ActiveProfile = detectedProfile;
+            SelectedProfile = detectedProfile;
+
+            if (detectedProfile == BlockingProfile.AllowAll)
+            {
+                _gameStaleness[targetGame.Id] = false;
+            }
+            IsStale = _gameStaleness.TryGetValue(targetGame.Id, out var stale) && stale;
+            StalenessBannerText = IsStale ? "Server information has updated." : null;
+
+            PopulateServerRegions(targetGame.Id);
+            SyncModeFromProfile(detectedProfile, updateSelection: true);
+            UpdateCardsActiveState();
+            UpdateCardsSelectedState();
+            CheckGameRunningState();
+            ApplySettingsCommand.NotifyCanExecuteChanged();
+
+            await _settingsService.UpdateAsync(s => s with { SelectedGameId = targetGame.Id });
+
+            if (generation != Volatile.Read(ref _selectGameGeneration))
+                return;
+
+            if (IsSettingsViewActive && Diagnostics != null)
+            {
+                _ = Diagnostics.LoadDiagnosticsAsync();
+            }
+
+            ScheduleStalenessCheckIfEnabled(targetGame, detectedProfile, targetPath, _settingsService.Current.CheckStalenessOnStartup);
+        }
+        finally
+        {
+            if (generation == Volatile.Read(ref _selectGameGeneration))
+            {
+                _pendingGameId = null;
+            }
+        }
+    }
+
+    private void SetSelectedGameMetadata(GameDefinition targetGame)
+    {
         SelectedGame = targetGame;
         SelectedGameId = targetGame.Id;
         GameDisplayName = targetGame.DisplayName;
         IsOverwatchSelected = targetGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase);
         IsDeadlockSelected = targetGame.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase);
         IsDeadByDaylightSelected = targetGame.Id.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase);
-
-        ApplyGameExecutableState(targetGame, targetPath);
-
-        ActiveProfile = detectedProfile;
-        SelectedProfile = detectedProfile;
-
-        if (detectedProfile == BlockingProfile.AllowAll)
-        {
-            _gameStaleness[targetGame.Id] = false;
-        }
-        IsStale = _gameStaleness.TryGetValue(targetGame.Id, out var stale) && stale;
-        StalenessBannerText = IsStale ? "Server information has updated." : null;
 
         Diagnostics?.SetSelectedGame(targetGame.Id);
 
@@ -447,38 +455,28 @@ public partial class MainViewModel : ObservableObject
         {
             ProfileCards.Add(ProfileCardViewModel.FromDefinition(def));
         }
+    }
 
-        PopulateServerRegions(targetGame.Id);
-        SyncModeFromProfile(detectedProfile, updateSelection: true);
-        UpdateCardsActiveState();
-        UpdateCardsSelectedState();
-        CheckGameRunningState();
-        ApplySettingsCommand.NotifyCanExecuteChanged();
+    private void ScheduleStalenessCheckIfEnabled(
+        GameDefinition game,
+        BlockingProfile profile,
+        string? executablePath,
+        bool checkEnabled)
+    {
+        if (profile == BlockingProfile.AllowAll || !checkEnabled)
+            return;
 
-        await _settingsService.UpdateAsync(s => s with { SelectedGameId = targetGame.Id });
-
-        if (IsSettingsViewActive && Diagnostics != null)
+        _ = Task.Run(async () =>
         {
-            _ = Diagnostics.LoadDiagnosticsAsync();
-        }
-
-        if (ActiveProfile != BlockingProfile.AllowAll && _settingsService.Current.CheckStalenessOnStartup)
-        {
-            var currentGame = targetGame;
-            var currentProfile = detectedProfile;
-            var currentPath = targetPath;
-            _ = Task.Run(async () =>
+            try
             {
-                try
-                {
-                    await CheckStalenessAsync(currentGame, currentProfile, currentPath, CancellationToken.None);
-                }
-                catch (Exception ex)
-                {
-                    _logger?.LogDebug(ex, "Server update check skipped.");
-                }
-            }, CancellationToken.None);
-        }
+                await CheckStalenessAsync(game, profile, executablePath, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Server update check skipped.");
+            }
+        }, CancellationToken.None);
     }
 
     /// <summary>
@@ -571,58 +569,26 @@ public partial class MainViewModel : ObservableObject
 
     public void SyncModeFromProfile(BlockingProfile profile, bool updateSelection = true)
     {
-        switch (profile)
+        var mapped = MapProfileToFilterMode(profile);
+        if (mapped.HasValue)
         {
-            case BlockingProfile.AllowAll:
-                ActiveFilterMode = ServerFilterMode.AllowAll;
+            ActiveFilterMode = mapped.Value.Mode;
+            if (mapped.Value.ClearRegions)
+            {
                 SelectedBlockRegion = string.Empty;
                 SelectedAllowOnlyRegion = string.Empty;
-                break;
-            case BlockingProfile.MiddleEast:
-                ActiveFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "Middle East";
-                break;
-            case BlockingProfile.Asia:
-                ActiveFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "Asia";
-                break;
-            case BlockingProfile.Europe:
-                ActiveFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "Europe";
-                break;
-            case BlockingProfile.NorthAmerica:
-                ActiveFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "North America";
-                break;
-            case BlockingProfile.SouthAmerica:
-                ActiveFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "South America";
-                break;
-            case BlockingProfile.Oceania:
-                ActiveFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "Oceania";
-                break;
-            case BlockingProfile.OutsideEurope:
-                ActiveFilterMode = ServerFilterMode.AllowOnlyRegion;
-                SelectedAllowOnlyRegion = "Europe";
-                break;
-            case BlockingProfile.OutsideMiddleEast:
-                ActiveFilterMode = ServerFilterMode.AllowOnlyRegion;
-                SelectedAllowOnlyRegion = "Middle East";
-                break;
-            case BlockingProfile.OutsideAsia:
-                ActiveFilterMode = ServerFilterMode.AllowOnlyRegion;
-                SelectedAllowOnlyRegion = "Asia";
-                break;
-            case BlockingProfile.AllRegions:
-                ActiveFilterMode = ServerFilterMode.BlockRegion;
-                break;
-            default:
-                if (profile != BlockingProfile.AllowAll)
-                {
-                    ActiveFilterMode = ServerFilterMode.BlockRegion;
-                }
-                break;
+            }
+            else
+            {
+                if (mapped.Value.BlockRegion != null)
+                    SelectedBlockRegion = mapped.Value.BlockRegion;
+                if (mapped.Value.AllowOnlyRegion != null)
+                    SelectedAllowOnlyRegion = mapped.Value.AllowOnlyRegion;
+            }
+        }
+        else if (profile != BlockingProfile.AllowAll)
+        {
+            ActiveFilterMode = ServerFilterMode.BlockRegion;
         }
 
         if (updateSelection)
@@ -640,52 +606,22 @@ public partial class MainViewModel : ObservableObject
 
     private void SyncModeFromSelectedProfile(BlockingProfile profile)
     {
-        switch (profile)
+        var mapped = MapProfileToFilterMode(profile);
+        if (mapped.HasValue)
         {
-            case BlockingProfile.AllowAll:
-                SelectedFilterMode = ServerFilterMode.AllowAll;
+            SelectedFilterMode = mapped.Value.Mode;
+            if (mapped.Value.ClearRegions)
+            {
                 SelectedBlockRegion = string.Empty;
                 SelectedAllowOnlyRegion = string.Empty;
-                break;
-            case BlockingProfile.MiddleEast:
-                SelectedFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "Middle East";
-                break;
-            case BlockingProfile.Asia:
-                SelectedFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "Asia";
-                break;
-            case BlockingProfile.Europe:
-                SelectedFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "Europe";
-                break;
-            case BlockingProfile.NorthAmerica:
-                SelectedFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "North America";
-                break;
-            case BlockingProfile.SouthAmerica:
-                SelectedFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "South America";
-                break;
-            case BlockingProfile.Oceania:
-                SelectedFilterMode = ServerFilterMode.BlockRegion;
-                SelectedBlockRegion = "Oceania";
-                break;
-            case BlockingProfile.OutsideEurope:
-                SelectedFilterMode = ServerFilterMode.AllowOnlyRegion;
-                SelectedAllowOnlyRegion = "Europe";
-                break;
-            case BlockingProfile.OutsideMiddleEast:
-                SelectedFilterMode = ServerFilterMode.AllowOnlyRegion;
-                SelectedAllowOnlyRegion = "Middle East";
-                break;
-            case BlockingProfile.OutsideAsia:
-                SelectedFilterMode = ServerFilterMode.AllowOnlyRegion;
-                SelectedAllowOnlyRegion = "Asia";
-                break;
-            case BlockingProfile.AllRegions:
-                SelectedFilterMode = ServerFilterMode.BlockRegion;
-                break;
+            }
+            else
+            {
+                if (mapped.Value.BlockRegion != null)
+                    SelectedBlockRegion = mapped.Value.BlockRegion;
+                if (mapped.Value.AllowOnlyRegion != null)
+                    SelectedAllowOnlyRegion = mapped.Value.AllowOnlyRegion;
+            }
         }
 
         OnPropertyChanged(nameof(IsAllowAllSelected));
@@ -693,24 +629,43 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsAllowOnlyRegionSelected));
     }
 
+    private static (ServerFilterMode Mode, string? BlockRegion, string? AllowOnlyRegion, bool ClearRegions)? MapProfileToFilterMode(BlockingProfile profile) =>
+        profile switch
+        {
+            BlockingProfile.AllowAll => (ServerFilterMode.AllowAll, null, null, true),
+            BlockingProfile.MiddleEast => (ServerFilterMode.BlockRegion, "Middle East", null, false),
+            BlockingProfile.Asia => (ServerFilterMode.BlockRegion, "Asia", null, false),
+            BlockingProfile.Europe => (ServerFilterMode.BlockRegion, "Europe", null, false),
+            BlockingProfile.NorthAmerica => (ServerFilterMode.BlockRegion, "North America", null, false),
+            BlockingProfile.SouthAmerica => (ServerFilterMode.BlockRegion, "South America", null, false),
+            BlockingProfile.Oceania => (ServerFilterMode.BlockRegion, "Oceania", null, false),
+            BlockingProfile.OutsideEurope => (ServerFilterMode.AllowOnlyRegion, null, "Europe", false),
+            BlockingProfile.OutsideMiddleEast => (ServerFilterMode.AllowOnlyRegion, null, "Middle East", false),
+            BlockingProfile.OutsideAsia => (ServerFilterMode.AllowOnlyRegion, null, "Asia", false),
+            BlockingProfile.AllRegions => (ServerFilterMode.BlockRegion, null, null, false),
+            _ => null
+        };
+
     [RelayCommand(CanExecute = nameof(CanApplySettings))]
     public async Task ApplySettingsAsync()
     {
-        await ApplyProfileInternalAsync(SelectedProfile, force: false);
+        await ApplyProfileInternalAsync(SelectedProfile);
     }
 
-    [RelayCommand]
+    private bool CanUpdateStaleSettings() => !IsBusy && ActiveProfile != BlockingProfile.AllowAll;
+
+    [RelayCommand(CanExecute = nameof(CanUpdateStaleSettings))]
     public async Task UpdateStaleSettingsAsync()
     {
-        if (IsBusy || ActiveProfile == BlockingProfile.AllowAll)
+        if (!CanUpdateStaleSettings())
             return;
 
         SelectedProfile = ActiveProfile;
         UpdateCardsSelectedState();
-        await ApplyProfileInternalAsync(ActiveProfile, force: true);
+        await ApplyProfileInternalAsync(ActiveProfile);
     }
 
-    private async Task ApplyProfileInternalAsync(BlockingProfile targetProfile, bool force, CancellationToken cancellationToken = default)
+    private async Task ApplyProfileInternalAsync(BlockingProfile targetProfile, CancellationToken cancellationToken = default)
     {
         if (IsBusy)
             return;
@@ -984,8 +939,10 @@ public partial class MainViewModel : ObservableObject
         {
             if (SelectedGameId.Equals(gameId, StringComparison.OrdinalIgnoreCase))
             {
-                IsStale = isStale;
-                StalenessBannerText = isStale ? "Server information has updated." : null;
+                var effectiveStale = isStale && ActiveProfile != BlockingProfile.AllowAll;
+                _gameStaleness[gameId] = effectiveStale;
+                IsStale = effectiveStale;
+                StalenessBannerText = effectiveStale ? "Server information has updated." : null;
             }
         }
 
@@ -1031,33 +988,6 @@ public partial class MainViewModel : ObservableObject
         else
         {
             OpenDiagnostics();
-        }
-    }
-
-    [RelayCommand]
-    public void OpenLogsFolder()
-    {
-        try
-        {
-            var logDirectory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "GameServerBlocker",
-                "Logs");
-
-            if (!Directory.Exists(logDirectory))
-            {
-                Directory.CreateDirectory(logDirectory);
-            }
-
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = logDirectory,
-                UseShellExecute = true
-            });
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Failed to open logs folder.");
         }
     }
 

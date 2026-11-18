@@ -35,18 +35,13 @@ public sealed class WindowsFirewallComAdapter : IFirewallPolicyAdapter
         }
     }
 
-    private static INetFwPolicy2 GetPolicy()
-    {
-        var type = Type.GetTypeFromCLSID(new Guid("E2B3C97F-6AE1-41AC-817A-F6F92166D7DD"), throwOnError: true)!;
-        return (INetFwPolicy2)Activator.CreateInstance(type)!;
-    }
+    private static readonly Type PolicyType = Type.GetTypeFromCLSID(new Guid("E2B3C97F-6AE1-41AC-817A-F6F92166D7DD"), throwOnError: true)!;
+    private static readonly Type RuleType = Type.GetTypeFromProgID("HNetCfg.FWRule")
+        ?? Type.GetTypeFromCLSID(new Guid("2C3E7713-0707-4DC5-B684-1B6E6F396F7A"), throwOnError: true)!;
 
-    private static INetFwRule CreateRuleInstance()
-    {
-        var type = Type.GetTypeFromProgID("HNetCfg.FWRule")
-                   ?? Type.GetTypeFromCLSID(new Guid("2C3E7713-0707-4DC5-B684-1B6E6F396F7A"), throwOnError: true)!;
-        return (INetFwRule)Activator.CreateInstance(type)!;
-    }
+    private static INetFwPolicy2 GetPolicy() => (INetFwPolicy2)Activator.CreateInstance(PolicyType)!;
+
+    private static INetFwRule CreateRuleInstance() => (INetFwRule)Activator.CreateInstance(RuleType)!;
 
     public IReadOnlyList<InstalledRuleInfo> GetManagedRules()
     {
@@ -61,7 +56,7 @@ public sealed class WindowsFirewallComAdapter : IFirewallPolicyAdapter
                 {
                     bool isManagedRule = string.Equals(rule.Grouping, ManagedGrouping, StringComparison.OrdinalIgnoreCase)
                                   || (rule.Name?.StartsWith("GameServerBlocker", StringComparison.OrdinalIgnoreCase) ?? false)
-                                  || (rule.Description?.Contains("[gsb:v1;") ?? false);
+                                  || (rule.Description?.Contains(FirewallRuleMetadata.MarkerPrefix, StringComparison.OrdinalIgnoreCase) ?? false);
 
                     if (isManagedRule)
                     {

@@ -5,7 +5,7 @@ always_on: true
 
 # Window Design & Custom Title Bar Rule
 
-Every window added to this application must follow the custom dark title bar pattern established in MainWindow.xaml and DiagnosticsWindow.xaml. Native OS/Win32 title bars are strictly disallowed.
+Every window added to this application must follow the custom dark title bar pattern established in MainWindow.xaml. Native OS/Win32 title bars are strictly disallowed.
 
 ## Key Invariants:
 1. WindowStyle="None" and WindowChrome with CaptionHeight="36", ResizeBorderThickness="6", GlassFrameThickness="0", CornerRadius="0".

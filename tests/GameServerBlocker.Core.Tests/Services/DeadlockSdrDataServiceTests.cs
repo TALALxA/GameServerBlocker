@@ -209,6 +209,69 @@ public class DeadlockSdrDataServiceTests
         Assert.Contains(feed.Prefixes, p => p.Scope == "iad");
     }
 
+    [Fact]
+    public async Task GetFeedAsync_CancellationRequested_ThrowsOperationCanceledException()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var handler = new CancellableHttpMessageHandler();
+        using var httpClient = new HttpClient(handler);
+        using var service = new DeadlockSdrDataService(httpClient);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetFeedAsync(cancellationToken: cts.Token));
+    }
+
+    [Fact]
+    public async Task GetFeedAsync_TransientFailureThenRecovery_DoesNotPoisonCacheWithFallback()
+    {
+        var handler = new FlakyHttpMessageHandler(SampleSdrJson);
+        using var httpClient = new HttpClient(handler);
+        using var service = new DeadlockSdrDataService(httpClient);
+
+        var firstFeed = await service.GetFeedAsync();
+        Assert.Equal("fallback-valve-sdr", firstFeed.SyncToken);
+        Assert.Null(service.LatestFeed);
+
+        handler.ShouldFail = false;
+        var recoveredFeed = await service.GetFeedAsync();
+        Assert.Equal("1790374330", recoveredFeed.SyncToken);
+        Assert.NotNull(service.LatestFeed);
+    }
+
+    private sealed class CancellableHttpMessageHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("Expected cancellation.");
+        }
+    }
+
+    private sealed class FlakyHttpMessageHandler : HttpMessageHandler
+    {
+        private readonly string _responseContent;
+        public bool ShouldFail { get; set; } = true;
+
+        public FlakyHttpMessageHandler(string responseContent)
+        {
+            _responseContent = responseContent;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (ShouldFail)
+            {
+                throw new HttpRequestException("Temporary outage.");
+            }
+
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(_responseContent, Encoding.UTF8, "application/json")
+            });
+        }
+    }
+
     private sealed class FailingHttpMessageHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

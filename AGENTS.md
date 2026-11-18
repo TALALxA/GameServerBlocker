@@ -89,22 +89,22 @@ CRITICAL: Every window in this application (both existing windows and any new wi
   - Clean card-based sections: Startup preferences, System Tray behavior, and Application Logs (with Open Logs and Copy buttons).
   - Settings navigation button: Unified toggle button in the custom title bar utility area ([Settings] / [Back]) providing zero cursor travel.
   - Full-Window Workspace: When opened, Settings occupies the entire window workspace (hiding the sidebar) with the unified title bar toggle and Escape shortcut.
-  - Active firewall filtering state is surfaced directly on the dashboard profile cards.
-- No Redundant Game Paths: Game paths and browse buttons are managed on each game's card in the main window and must NOT be duplicated in Settings.
+  - Active firewall filtering state is surfaced directly on the dashboard Server Regions table and summary texts.
+- No Redundant Game Paths: Game paths and browse buttons are managed in each game's top path/status bar in the main window and must NOT be duplicated in Settings.
 - Log Path Visibility: The application logs directory path on disk (%LOCALAPPDATA%\GameServerBlocker\Logs) must always be clearly displayed next to the "Open Logs" button.
 
 ## 6. Multi-Game Extensibility & Unified Visual Theme
 - Managed through IGameRegistry and GameDefinition.
 - Currently supported games: Overwatch 2 (Google Cloud data feed), Deadlock (Valve SDR network feed), and Dead by Daylight (Amazon Web Services / AWS data feed).
 - Adding new games requires registering their GameDefinition, server data feed, and installation locator without disrupting existing game rules.
-- Unified Windows Accent Blue Theme: Clean, native Windows Accent Blue (#0078D4) applied consistently across all games, profile cards, radio indicators, sidebar pills, and action buttons without runtime switching complexity.
+- Unified Windows Accent Blue Theme: Clean, native Windows Accent Blue (#0078D4) applied consistently across all games, region checkboxes, sidebar pills, and action buttons without runtime switching complexity.
 
 ## 7. Character Encoding Rule
 - All source files (.cs, .xaml, .md, .json, etc.) MUST contain 100% pure ASCII characters.
 - Never introduce non-ASCII characters or multibyte UTF-8 sequences. Always use standard ASCII equivalents.
 
 ## 8. Testing & Build Integrity
-- Zero test failures permitted: All unit tests in GameServerBlocker.Core.Tests must pass 100% (currently 332 tests).
+- Zero test failures permitted: All unit tests in GameServerBlocker.Core.Tests must pass 100% (currently 355 tests).
 - All published outputs (publish/) must be refreshed when building or modifying application code.
 
 ## 9. Game Assets & Logo Policy

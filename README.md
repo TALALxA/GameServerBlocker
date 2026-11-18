@@ -24,6 +24,7 @@ By dynamically managing Windows Firewall rules at the game binary level, GameSer
 - **Matchmaking Guidance:** Directs your matchmaking to your preferred regions by cleanly blocking undesirable or distant regional clusters.
 - **Per-Game Firewall Isolation:** Rules target specific game executables only. Authentication servers, login services, friends lists, voice chat, and general web traffic are never blocked.
 - **Automatic Game Detection:** Automatically scans default paths, Windows Registry, Steam library folders, Epic Games installations, and running processes to auto-locate game binaries.
+- **Server Range Update Alerts & Running-Game Safeguard:** Detects when published server IP ranges drift from active firewall rules for a quick one-click update, and prevents conflicting rule edits while a supported game is running.
 - **Unelevated Client Security:** The graphical interface runs strictly with standard user privileges (`asInvoker`). Elevated firewall permissions are requested on-demand only when applying changes via a secure local IPC worker.
 - **Native System Tray Integration:** Minimizes cleanly to the Windows notification tray with a dark-themed context menu and single-instance session management.
 - **Jargon-Free Settings:** Streamlined settings interface focused on user preferences: Windows startup, system tray behavior, and diagnostic logs.
@@ -41,7 +42,7 @@ By dynamically managing Windows Firewall rules at the game binary level, GameSer
 
 ## Installation & Download
 
-1. Download the latest installer (`GameServer-Blocker-v1.0.2.exe`) from [GitHub Releases](https://github.com/TALALxA/GameServerBlocker/releases/latest).
+1. Download the latest installer (`GameServer-Blocker-v1.0.3.exe`) from [GitHub Releases](https://github.com/TALALxA/GameServerBlocker/releases/latest).
 2. Run the setup wizard and follow the on-screen instructions.
 3. Launch **GameServer Blocker** from your Start Menu or Desktop shortcut.
 
@@ -86,7 +87,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1
 - **`GameServerBlocker.Infrastructure`**: Windows Firewall COM interop (`INetFwPolicy2`), dynamic data feeds (GCP, SDR, AWS), game locators, rolling file logging, and Windows startup registry management.
 - **`GameServerBlocker.Elevated`**: On-demand elevated IPC worker executable running with `requireAdministrator` to execute firewall changes without restarting the main app.
 - **`GameServerBlocker.App`**: Modern WPF MVVM client featuring immersive dark mode, custom title bar, system tray manager, and settings.
-- **`GameServerBlocker.Core.Tests`**: Comprehensive unit test suite with 100% pass rate (332 tests).
+- **`GameServerBlocker.Core.Tests`**: Comprehensive unit test suite with 100% pass rate (355 tests).
 
 ---
 

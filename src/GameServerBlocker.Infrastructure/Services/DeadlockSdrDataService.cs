@@ -10,7 +10,7 @@ namespace GameServerBlocker.Infrastructure.Services;
 /// <summary>
 /// Retrieves and validates Valve Steam Datagram Relay (SDR) endpoints for Deadlock directly in memory.
 /// </summary>
-public sealed class DeadlockSdrDataService : IServerDataSource
+public sealed class DeadlockSdrDataService : IServerDataSource, IDisposable
 {
     public const string SdrConfigUrl = "https://api.steampowered.com/ISteamApps/GetSDRConfig/v1?appid=1422450";
     private const int MaxResponseBytes = 5 * 1024 * 1024; // 5 MB ceiling
@@ -78,16 +78,16 @@ public sealed class DeadlockSdrDataService : IServerDataSource
     };
 
     private readonly HttpClient _httpClient;
+    private readonly bool _ownsHttpClient;
     private readonly ILogger<DeadlockSdrDataService>? _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private CloudFeed? _cachedFeed;
+    private bool _disposed;
 
     public DeadlockSdrDataService(HttpClient? httpClient = null, ILogger<DeadlockSdrDataService>? logger = null)
     {
-        _httpClient = httpClient ?? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false })
-        {
-            Timeout = TimeSpan.FromSeconds(25)
-        };
+        _ownsHttpClient = httpClient == null;
+        _httpClient = httpClient ?? HttpFeedReader.CreateDefaultHttpClient();
         _logger = logger;
     }
 
@@ -122,15 +122,13 @@ public sealed class DeadlockSdrDataService : IServerDataSource
             _logger?.LogInformation("Reading latest Deadlock server data...");
             try
             {
-                using var response = await _httpClient.GetAsync(SdrConfigUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-                response.EnsureSuccessStatusCode();
+                var jsonBytes = await HttpFeedReader.FetchBoundedBytesAsync(
+                    _httpClient,
+                    SdrConfigUrl,
+                    MaxResponseBytes,
+                    cancellationToken);
 
-                if (response.Content.Headers.ContentLength > MaxResponseBytes)
-                {
-                    throw new InvalidOperationException($"SDR response length {response.Content.Headers.ContentLength} exceeds 5MB ceiling.");
-                }
-
-                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using var stream = new MemoryStream(jsonBytes, writable: false);
                 var parsed = await ParseSdrConfigStreamAsync(stream, cancellationToken);
 
                 _cachedFeed = parsed;
@@ -138,7 +136,7 @@ public sealed class DeadlockSdrDataService : IServerDataSource
 
                 return parsed;
             }
-            catch (Exception ex) when (_cachedFeed != null || GetFallbackPrefixes().Count > 0)
+            catch (Exception ex) when (ex is not OperationCanceledException && (_cachedFeed != null || GetFallbackPrefixes().Count > 0))
             {
                 if (_cachedFeed != null)
                 {
@@ -147,9 +145,7 @@ public sealed class DeadlockSdrDataService : IServerDataSource
                 }
 
                 _logger?.LogWarning(ex, "Could not reach server data endpoint. Using offline backup data.");
-                var fallbackFeed = CreateFallbackFeed();
-                _cachedFeed = fallbackFeed;
-                return fallbackFeed;
+                return CreateFallbackFeed();
             }
         }
         finally
@@ -361,5 +357,17 @@ public sealed class DeadlockSdrDataService : IServerDataSource
     {
         [JsonPropertyName("ipv4")]
         public string? Ipv4 { get; set; }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+
+        if (_ownsHttpClient)
+        {
+            _httpClient.Dispose();
+        }
+        _lock.Dispose();
     }
 }

@@ -8,13 +8,16 @@ namespace GameServerBlocker.Infrastructure.Services;
 /// <summary>
 /// Persists application settings to %LOCALAPPDATA%\GameServerBlocker\settings.json using System.Text.Json.
 /// </summary>
-public sealed class JsonSettingsService : ISettingsService
+public sealed class JsonSettingsService : ISettingsService, IDisposable
 {
     private readonly string _settingsFilePath;
     private readonly ILogger<JsonSettingsService>? _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private AppSettings _currentSettings = new();
     private bool _hasLoggedDefaults;
+    private bool _isLoaded;
+    private bool _disposed;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -30,8 +33,6 @@ public sealed class JsonSettingsService : ISettingsService
             "settings.json");
     }
 
-    public string SettingsFilePath => _settingsFilePath;
-
     public AppSettings Current => _currentSettings;
 
     public async Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default)
@@ -39,30 +40,7 @@ public sealed class JsonSettingsService : ISettingsService
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            if (!File.Exists(_settingsFilePath))
-            {
-                if (!_hasLoggedDefaults)
-                {
-                    _hasLoggedDefaults = true;
-                    _logger?.LogInformation("No saved settings found. Loading defaults.");
-                }
-                _currentSettings = new AppSettings();
-                return _currentSettings;
-            }
-
-            var json = await File.ReadAllTextAsync(_settingsFilePath, cancellationToken);
-            var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
-
-            _currentSettings = loaded ?? new AppSettings();
-            _logger?.LogDebug("Settings loaded successfully.");
-
-            return _currentSettings;
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogWarning(ex, "Could not load settings. Reverting to defaults.");
-            _currentSettings = new AppSettings();
-            return _currentSettings;
+            return await LoadInternalAsync(cancellationToken);
         }
         finally
         {
@@ -75,18 +53,7 @@ public sealed class JsonSettingsService : ISettingsService
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            var dir = Path.GetDirectoryName(_settingsFilePath);
-            if (!string.IsNullOrEmpty(dir))
-            {
-                Directory.CreateDirectory(dir);
-            }
-
-            var json = JsonSerializer.Serialize(settings, JsonOptions);
-            var tempPath = _settingsFilePath + ".tmp";
-            await File.WriteAllTextAsync(tempPath, json, cancellationToken);
-            File.Move(tempPath, _settingsFilePath, overwrite: true);
-
-            _currentSettings = settings;
+            await WriteSettingsInternalAsync(settings, cancellationToken);
             _logger?.LogDebug("Settings saved.");
         }
         finally
@@ -100,19 +67,13 @@ public sealed class JsonSettingsService : ISettingsService
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            var updated = updateAction(_currentSettings);
-            var dir = Path.GetDirectoryName(_settingsFilePath);
-            if (!string.IsNullOrEmpty(dir))
+            if (!_isLoaded)
             {
-                Directory.CreateDirectory(dir);
+                await LoadInternalAsync(cancellationToken);
             }
 
-            var json = JsonSerializer.Serialize(updated, JsonOptions);
-            var tempPath = _settingsFilePath + ".tmp";
-            await File.WriteAllTextAsync(tempPath, json, cancellationToken);
-            File.Move(tempPath, _settingsFilePath, overwrite: true);
-
-            _currentSettings = updated;
+            var updated = updateAction(_currentSettings);
+            await WriteSettingsInternalAsync(updated, cancellationToken);
             _logger?.LogDebug("Settings updated.");
             return _currentSettings;
         }
@@ -120,5 +81,86 @@ public sealed class JsonSettingsService : ISettingsService
         {
             _lock.Release();
         }
+    }
+
+    private async Task<AppSettings> LoadInternalAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!File.Exists(_settingsFilePath))
+            {
+                if (!_hasLoggedDefaults)
+                {
+                    _hasLoggedDefaults = true;
+                    _logger?.LogInformation("No saved settings found. Loading defaults.");
+                }
+                _currentSettings = new AppSettings();
+                _isLoaded = true;
+                return _currentSettings;
+            }
+
+            var json = await File.ReadAllTextAsync(_settingsFilePath, cancellationToken);
+            var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
+
+            _currentSettings = loaded ?? new AppSettings();
+            _isLoaded = true;
+            _logger?.LogDebug("Settings loaded successfully.");
+
+            return _currentSettings;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Could not load settings. Reverting to defaults.");
+            _currentSettings = new AppSettings();
+            _isLoaded = true;
+            return _currentSettings;
+        }
+    }
+
+    private async Task WriteSettingsInternalAsync(AppSettings settings, CancellationToken cancellationToken)
+    {
+        var dir = Path.GetDirectoryName(_settingsFilePath);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        var json = JsonSerializer.Serialize(settings, JsonOptions);
+        var tempPath = _settingsFilePath + ".tmp";
+
+        try
+        {
+            await File.WriteAllTextAsync(tempPath, json, cancellationToken);
+            File.Move(tempPath, _settingsFilePath, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch
+            {
+                // Best-effort temp cleanup
+            }
+            throw;
+        }
+
+        _currentSettings = settings;
+        _isLoaded = true;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _lock.Dispose();
     }
 }

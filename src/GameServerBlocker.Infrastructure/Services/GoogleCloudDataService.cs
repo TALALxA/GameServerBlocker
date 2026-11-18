@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging;
 using GameServerBlocker.Core.Exceptions;
 using GameServerBlocker.Core.Interfaces;
@@ -12,23 +10,23 @@ namespace GameServerBlocker.Infrastructure.Services;
 /// Retrieves and validates Google Cloud IP range data directly in memory via HTTPS.
 /// Never persists raw JSON to disk.
 /// </summary>
-public sealed class GoogleCloudDataService : ICloudDataService
+public sealed class GoogleCloudDataService : ICloudDataService, IDisposable
 {
     public const string CloudFeedUrl = "https://www.gstatic.com/ipranges/cloud.json";
     private const int MaxResponseBytes = 5 * 1024 * 1024; // 5 MB safety ceiling
 
     private readonly HttpClient _httpClient;
+    private readonly bool _ownsHttpClient;
     private readonly ILogger<GoogleCloudDataService>? _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
 
     private CloudFeed? _cachedFeed;
+    private bool _disposed;
 
     public GoogleCloudDataService(HttpClient? httpClient = null, ILogger<GoogleCloudDataService>? logger = null)
     {
-        _httpClient = httpClient ?? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false })
-        {
-            Timeout = TimeSpan.FromSeconds(25)
-        };
+        _ownsHttpClient = httpClient == null;
+        _httpClient = httpClient ?? HttpFeedReader.CreateDefaultHttpClient();
         _logger = logger;
     }
 
@@ -49,6 +47,12 @@ public sealed class GoogleCloudDataService : ICloudDataService
         bool forceRefresh = false,
         CancellationToken cancellationToken = default)
     {
+        if (!forceRefresh && _cachedFeed != null)
+        {
+            _logger?.LogDebug("Using cached Overwatch 2 server data ({Count} server ranges).", _cachedFeed.Prefixes.Count);
+            return _cachedFeed.Prefixes;
+        }
+
         await _lock.WaitAsync(cancellationToken);
         try
         {
@@ -60,32 +64,12 @@ public sealed class GoogleCloudDataService : ICloudDataService
 
             _logger?.LogInformation("Reading latest Overwatch 2 server data...");
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, CloudFeedUrl);
-            request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+            var jsonBytes = await HttpFeedReader.FetchBoundedBytesAsync(
+                _httpClient,
+                CloudFeedUrl,
+                MaxResponseBytes,
+                cancellationToken);
 
-            using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            if (response.StatusCode != HttpStatusCode.OK)
-            {
-                throw new CloudFeedValidationException(
-                    $"Google Cloud server data endpoint returned unexpected HTTP status {(int)response.StatusCode} ({response.ReasonPhrase}).");
-            }
-
-            await using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var memoryBuffer = new MemoryStream();
-            var buffer = new byte[81920];
-            int bytesRead;
-
-            while ((bytesRead = await responseStream.ReadAsync(buffer, cancellationToken)) > 0)
-            {
-                memoryBuffer.Write(buffer, 0, bytesRead);
-                if (memoryBuffer.Length > MaxResponseBytes)
-                {
-                    throw new CloudFeedValidationException(
-                        $"Google Cloud response exceeded maximum safety threshold of {MaxResponseBytes / (1024 * 1024)} MB.");
-                }
-            }
-
-            var jsonBytes = memoryBuffer.ToArray();
             var parsedFeed = CloudFeedParser.ParseAndValidate(jsonBytes, DateTimeOffset.UtcNow);
 
             _cachedFeed = parsedFeed;
@@ -117,5 +101,17 @@ public sealed class GoogleCloudDataService : ICloudDataService
         _logger?.LogInformation("Selected {MatchCount} servers to block for {Profile}.", filtered.Count, profile);
 
         return filtered;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+
+        if (_ownsHttpClient)
+        {
+            _httpClient.Dispose();
+        }
+        _lock.Dispose();
     }
 }

@@ -204,4 +204,15 @@ public class ScopeClassifierTests
         Assert.Equal(2, v6.Count);
         Assert.All(v6, p => Assert.True(p.IsIpv6));
     }
+
+    [Theory]
+    [InlineData("us-central1", true)]
+    [InlineData("southamerica-east1", true)]
+    [InlineData("europe-west1", false)]
+    [InlineData("global", false)]
+    public void MatchesProfile_DynamicCombination_MatchesAllSelectedRegions(string scope, bool expected)
+    {
+        var combined = BlockingProfile.NorthAmerica | BlockingProfile.SouthAmerica;
+        Assert.Equal(expected, ScopeClassifier.MatchesProfile(combined, scope));
+    }
 }

@@ -14,11 +14,11 @@ public partial record FirewallRuleMetadata(
     RuleDirection Direction)
 {
     public const string MarkerPrefix = "[gsb:v1;";
-    public const string MarkerSuffix = "]";
 
-    private static readonly Regex MetadataRegex = new(
+    [GeneratedRegex(
         @"\[gsb:v1;profile=(?<profile>[a-zA-Z0-9_, -]+);gen=(?<gen>[a-zA-Z0-9_-]+);chunk=(?<chunk>\d+)/(?<total>\d+);dir=(?<dir>Inbound|Outbound)\]",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MetadataRegex();
 
     /// <summary>
     /// Serializes metadata into the canonical GSB description marker string.
@@ -35,7 +35,7 @@ public partial record FirewallRuleMetadata(
         if (string.IsNullOrWhiteSpace(description))
             return false;
 
-        var match = MetadataRegex.Match(description);
+        var match = MetadataRegex().Match(description);
         if (!match.Success)
             return false;
 

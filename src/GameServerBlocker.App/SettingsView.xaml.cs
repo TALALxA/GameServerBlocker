@@ -1,4 +1,3 @@
-using System.Windows;
 using System.Windows.Controls;
 using GameServerBlocker.App.ViewModels;
 
@@ -14,7 +13,7 @@ public partial class SettingsView : UserControl
         InitializeComponent();
         Loaded += async (_, _) =>
         {
-            if (DataContext is DiagnosticsViewModel vm)
+            if (IsVisible && DataContext is DiagnosticsViewModel vm)
             {
                 await vm.LoadDiagnosticsAsync();
             }

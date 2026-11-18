@@ -8,14 +8,13 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
   - Dead by Daylight (Amazon Web Services / AWS dedicated server infrastructure)
 - Target Audience: Gamers seeking optimal ping and match quality without needing network engineering or firewall expertise.
 - Author & Publisher: Talal
-- Target OS: Windows 10 (64-bit) and Windows 11 (64-bit)
-- Framework: .NET 10 LTS (self-contained, standalone deployment)
+- Target OS: Windows 10 (64-bit) and Windows 11 (64-bit), .NET 10 LTS
 - Architecture: Unelevated WPF MVVM client (asInvoker) + on-demand elevated worker process
 - Repository: https://github.com/TALALxA/GameServerBlocker
 
 ## 2. Core Operational Invariants
 1. Server Selection Only: The application influences match-server routing only. It NEVER blocks game account authentication, login, friends list, matchmaking queues, Steam infrastructure, or Battle.net services.
-2. Targeted Rules: Firewall rules target specific game executables (Overwatch.exe, project8.exe, DeadByDaylight.exe) and never apply system-wide network blocks.
+2. Targeted Rules: Firewall rules target specific game executables (Overwatch.exe, project8.exe / deadlock.exe, DeadByDaylight-Win64-Shipping.exe / DeadByDaylight.exe) and never apply system-wide network blocks.
 3. Transactional Safety: Firewall rules use generation-tagged atomic replacement (create disabled -> verify -> enable -> remove old generation).
 4. Zero Developer Jargon in UI: All user-facing views present intuitive plain-English options (e.g., "Allow All Servers", "Block Middle East", "Europe Only"). Technical concepts (CIDR, IPv4/IPv6 subnets, generation IDs, sync tokens) are handled entirely behind the scenes.
 5. Pure ASCII Encoding: All project files (.cs, .xaml, .json, .md) are 100% ASCII-compliant.
@@ -33,9 +32,8 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
 - Server Data Feed: Google Cloud publicly published IP ranges (https://www.gstatic.com/ipranges/cloud.json) retrieved dynamically via HTTPS.
 - Profiles:
   - Allow All Servers (no blocking)
-  - Block Middle East (me-* regional scopes)
-  - Block Asia (asia-* regional scopes, excluding Australia)
-  - Block Outside Europe (all regional scopes outside europe-* and global)
+  - Individual and multi-region blocks across all 6 regions: Middle East (me-*), Asia (asia-* excluding Australia), Europe (europe-*), North America (us-*, northamerica-*), South America (southamerica-*), and Oceania (australia-*)
+  - Legacy region-only profiles: Europe Only, Middle East Only, Asia Only
 
 ### Deadlock
 - Executable: project8.exe / deadlock.exe
@@ -45,43 +43,42 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
   3. Steam libraryfolders.vdf parser (Steam AppId 1422450)
   4. Default common install directories
   5. User manual file browse
-- Server Data Feed: Valve Steam Datagram Relay (SDR) network configuration retrieved dynamically.
+- Server Data Feed: Valve Steam Datagram Relay (SDR) network configuration (https://api.steampowered.com/ISteamApps/GetSDRConfig/v1?appid=1422450) retrieved dynamically via HTTPS (with offline backup relays if unreachable).
 - Profiles:
   - Allow All Servers (no blocking)
-  - Block Middle East (Dubai / dxb SDR relays)
-  - Block Asia (Asian SDR clusters)
-  - Block Outside Europe (Non-European SDR clusters)
+  - Individual and multi-region blocks across all 6 SDR clusters: Middle East, Asia, Europe, North America, South America, and Oceania
+  - Legacy region-only profiles: Europe Only, Middle East Only, Asia Only
 
 ### Dead by Daylight
-- Executable: DeadByDaylight.exe
+- Executable: DeadByDaylight-Win64-Shipping.exe (primary) / DeadByDaylight.exe (fallback launcher)
 - Detection: Extended detection chain:
   1. Saved custom executable path in settings
   2. Currently running process
   3. Steam libraryfolders.vdf parser (Steam AppId 381210)
-  4. Epic Games installation manifests
+  4. Epic Games installation paths
   5. Default common install directories
   6. User manual file browse
-- Server Data Feed: Amazon Web Services (AWS) public IP ranges retrieved dynamically via HTTPS.
+- Server Data Feed: Amazon Web Services (AWS) public EC2 IP ranges (https://ip-ranges.amazonaws.com/ip-ranges.json) retrieved dynamically via HTTPS (with offline backup ranges if unreachable).
 - Profiles:
   - Allow All Servers (no blocking)
-  - Block Middle East (me-* regional scopes)
-  - Block Asia (ap-* regional scopes)
-  - Block Outside Europe (all non-eu AWS clusters)
+  - Individual and multi-region blocks across 5 available AWS clusters: Asia (ap-*, cn-* excluding Oceania), Europe (eu-*, eusc-*), North America (us-*, ca-*, mx-*), South America (sa-*), and Oceania (ap-southeast-2, ap-southeast-4)
+  - Middle East is unavailable (shown as N/A in the UI; MiddleEast and OutsideMiddleEast are excluded because Dead by Daylight has no Middle East AWS regions)
+  - Legacy region-only profiles: Europe Only, Asia Only
 
 ## 4. Application Architecture
 ### Solution Structure
 - GameServerBlocker.sln
   - src/GameServerBlocker.Core: Pure business logic, models, IP network parsing, and interfaces (zero WPF dependencies).
-  - src/GameServerBlocker.Infrastructure: Windows Firewall COM adapter (INetFwPolicy2), HTTP data services, game locators, settings storage, file logging, and Windows startup registry service.
+  - src/GameServerBlocker.Infrastructure: Windows Firewall COM adapter (INetFwPolicy2), HTTP data services, game locators, settings storage, file logging, process detection, and Windows startup registry service.
   - src/GameServerBlocker.Elevated: On-demand elevated IPC worker executable running with requireAdministrator to execute firewall modifications without restarting the main app.
   - src/GameServerBlocker.App: Modern WPF MVVM client using CommunityToolkit.Mvvm, custom dark title bar, system tray manager, and settings views.
-  - tests/GameServerBlocker.Core.Tests: Comprehensive xUnit test suite (332 unit tests, 100% passing).
+  - tests/GameServerBlocker.Core.Tests: Comprehensive xUnit test suite (355 unit tests, 100% passing).
 
 ### Windows Firewall COM & Elevated IPC
 - COM Interop: Directly interfaces with INetFwPolicy2 and INetFwRule for high-performance rule management (< 30 ms per operation).
 - Rule Splitting: Automatically chunks large subnet lists into individual rules of <= 500 prefixes to ensure full Windows Firewall COM stability.
 - Dual-Stack Support: Manages both IPv4 and IPv6 subnets in distinct rules.
-- On-Demand Elevation: The client UI runs unelevated (standard user). When applying firewall changes, it communicates with GameServerBlocker.Elevated via a secure named pipe IPC channel with mutual authentication.
+- On-Demand Elevation: The client UI runs unelevated (standard user). When applying firewall changes, it communicates with GameServerBlocker.Elevated over an ACL-restricted Named Pipe IPC channel, while the elevated worker validates the command, fully qualified allowlisted executable path, and IP prefixes.
 
 ## 5. Single-Instance Enforcement
 - Guard: Session-scoped mutex "Local\GameServerBlocker_SingleInstance_Mutex_9D423F8B".
@@ -92,10 +89,10 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
 
 ## 6. System Tray & Windows Startup
 - Native System Tray: Built with Win32 Shell_NotifyIconW and ExtractIconW using the application's high-resolution embedded icon (zero WinForms dependencies).
-- Dark Context Menu: Allows profile switching, status inspection, settings opening, and clean application shutdown.
+- Dark Context Menu: Allows window restoration, settings opening, and clean application shutdown.
 - Minimize to Tray on Close: When enabled, closing the main window hides it into the notification tray, keeping firewall rules continuously enforced in the background.
 - Windows Startup: Configured via HKCU\Software\Microsoft\Windows\CurrentVersion\Run under "GameServerBlocker".
-  - Launches with --minimized flag to boot silently into the system tray.
+  - Launches with --minimized flag to boot silently into the system tray with an active Win32 handle, WndProc hooks, and tray icon.
   - Requires standard user privileges (no UAC prompt on boot).
   - Controlled only by the in-app Settings toggle; the installer does not create the entry. The uninstaller cleans it from every loaded user hive.
 
@@ -103,11 +100,11 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
 - Custom Title Bar: Standard OS title bars are disabled across all windows. Custom 36px dark title bar (#141722) with immersive dark mode chrome, caption buttons (Minimize, Maximize/Restore, Close), and draggable caption area.
 - Main Window:
   - Left navigation rail with official game emblems (Overwatch 2, Deadlock, Dead by Daylight).
-  - Selected game header with active status badge.
-  - Server Regions table with checkbox selection, region name, location tags, and Allowed/BLOCKED status badges.
+  - Top game path bar with automatic detection status, Running status pill, and "Browse..." / "Change" button.
+  - Automatic staleness banner ("Server information has updated.") with one-click "Update Settings" button when active firewall rules drift from published server ranges.
+  - Server Regions table with checkbox selection, region name, location tags, and Allowed/BLOCKED/N/A status badges (enforcing that at least one available region remains allowed).
   - Matchmaking guidance tip sub-text in tip accent blue.
-  - Game executable path card with automatic detection status and "Browse..." button.
-  - Primary "Apply Settings" button with busy indicator and error feedback.
+  - Primary "Apply Settings" button with busy indicator, running-game safeguard, and error feedback.
 - Settings View:
   - Unified toggle button in custom title bar utility area ([Settings] / [Back]) providing instant navigation.
   - Card-based sections:
@@ -121,8 +118,8 @@ GameServer Blocker is a modern Windows desktop utility that gives players seamle
 - Clean Operational Logging: Pure transient view events (such as game tab switching) are suppressed from log output to keep troubleshooting logs clean and actionable.
 
 ## 9. Current Status
-- Version: v1.0.2
+- Version: v1.0.3
 - Build: Release
-- Test Suite: 332 / 332 unit tests passing (0 failures, 0 warnings)
+- Test Suite: 355 / 355 unit tests passing (0 failures, 0 warnings)
 - Encoding: 100% pure ASCII verified
 - Installer: Inno Setup 6 standalone executable package with custom uninstall options and clean firewall restoration

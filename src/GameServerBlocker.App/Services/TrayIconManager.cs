@@ -1,11 +1,9 @@
-using System.Diagnostics;
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
-using System.Windows.Media;
-using System.Windows.Shapes;
 using Microsoft.Extensions.Logging;
 using GameServerBlocker.App.ViewModels;
 using GameServerBlocker.Core.Interfaces;
@@ -86,6 +84,7 @@ public sealed class TrayIconManager : IDisposable
     private uint _taskbarCreatedMsg;
     private bool _isIconAdded;
     private bool _disposed;
+    private PropertyChangedEventHandler? _viewModelPropertyChangedHandler;
 
     public TrayIconManager(
         IStartupService startupService,
@@ -123,13 +122,14 @@ public sealed class TrayIconManager : IDisposable
         // Listen for profile changes to update tooltip
         if (_viewModel != null)
         {
-            _viewModel.PropertyChanged += (_, args) =>
+            _viewModelPropertyChangedHandler = (_, args) =>
             {
                 if (args.PropertyName is nameof(MainViewModel.ActiveProfile) or nameof(MainViewModel.SelectedGame))
                 {
                     UpdateTooltip();
                 }
             };
+            _viewModel.PropertyChanged += _viewModelPropertyChangedHandler;
         }
     }
 
@@ -252,7 +252,7 @@ public sealed class TrayIconManager : IDisposable
     {
         if (msg == WM_TRAYICON)
         {
-            int mouseMsg = lParam.ToInt32();
+            int mouseMsg = unchecked((int)(lParam.ToInt64() & 0xFFFF));
             if (mouseMsg is WM_LBUTTONUP or WM_LBUTTONDBLCLK)
             {
                 RestoreMainWindow();
@@ -338,7 +338,7 @@ public sealed class TrayIconManager : IDisposable
             }
             else
             {
-                Application.Current.Shutdown();
+                Application.Current?.Shutdown();
             }
         };
         menu.Items.Add(exitItem);
@@ -370,6 +370,12 @@ public sealed class TrayIconManager : IDisposable
         {
             DestroyIcon(_hIcon);
             _hIcon = IntPtr.Zero;
+        }
+
+        if (_viewModel != null && _viewModelPropertyChangedHandler != null)
+        {
+            _viewModel.PropertyChanged -= _viewModelPropertyChangedHandler;
+            _viewModelPropertyChangedHandler = null;
         }
 
         if (_hwndSource != null)

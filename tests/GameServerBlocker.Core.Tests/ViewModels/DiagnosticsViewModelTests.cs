@@ -659,5 +659,34 @@ public class DiagnosticsViewModelTests
         Assert.True(DiagnosticsViewModel.RuleBelongsToGame(ruleShipping, "deadbydaylight", "Dead by Daylight", "DeadByDaylight-Win64-Shipping.exe", null));
         Assert.True(DiagnosticsViewModel.RuleBelongsToGame(ruleLauncher, "deadbydaylight", "Dead by Daylight", "DeadByDaylight-Win64-Shipping.exe", null));
     }
+
+    [Fact]
+    public void StartWithWindows_WhenStartupServiceFails_RevertsToggleAndDoesNotPersist()
+    {
+        var firewall = new FakeFirewallService();
+        var cloud = new FakeCloudDataService();
+        var owLocator = new FakeOverwatchLocator();
+        var startup = new FailingStartupService();
+        var settings = new FakeSettingsService();
+
+        var vm = new DiagnosticsViewModel(
+            firewall,
+            cloud,
+            owLocator,
+            gameRegistry: null,
+            startupService: startup,
+            settingsService: settings);
+
+        vm.StartWithWindows = true;
+
+        Assert.False(vm.StartWithWindows);
+        Assert.False(settings.Current.StartWithWindows);
+    }
+
+    private sealed class FailingStartupService : IStartupService
+    {
+        public bool IsStartWithWindowsEnabled() => false;
+        public bool SetStartWithWindows(bool enabled, bool startMinimized = true) => false;
+    }
 }
 

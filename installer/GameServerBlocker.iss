@@ -3,7 +3,7 @@
 ; Application: GameServer Blocker
 
 #define MyAppName "GameServer Blocker"
-#define MyAppVersion "1.0.2"
+#define MyAppVersion "1.0.3"
 #define MyAppPublisher "Talal"
 #define MyAppExeName "GameServerBlocker.exe"
 #define MyElevatedExeName "GameServerBlocker.Elevated.exe"

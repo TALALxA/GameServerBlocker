@@ -9,7 +9,7 @@ public sealed class FileLogger : ILogger
 {
     private readonly Action<string> _messageSink;
 
-    public FileLogger(string categoryName, Action<string> messageSink)
+    public FileLogger(Action<string> messageSink)
     {
         _messageSink = messageSink;
     }

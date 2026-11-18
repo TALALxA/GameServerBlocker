@@ -25,14 +25,6 @@ public enum NET_FW_PROFILE_TYPE2
 }
 
 [ComImport]
-[Guid("E2B3C97F-6AE1-41AC-817A-F6F92166D7DD")]
-public class NetFwPolicy2Class { }
-
-[ComImport]
-[Guid("2C3E7713-0707-4DC5-B684-1B6E6F396F7A")]
-public class NetFwRuleClass { }
-
-[ComImport]
 [Guid("98325047-C671-4174-8D81-DEFCD3F03186")]
 [InterfaceType(ComInterfaceType.InterfaceIsDual)]
 public interface INetFwPolicy2

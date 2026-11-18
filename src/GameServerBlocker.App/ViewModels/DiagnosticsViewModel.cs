@@ -49,9 +49,6 @@ public partial class DiagnosticsViewModel : ObservableObject
     private bool _isLoading;
 
     [ObservableProperty]
-    private int _selectedTabIndex = 0;
-
-    [ObservableProperty]
     private string _activeProfileText = "Detecting...";
 
     [ObservableProperty]
@@ -122,6 +119,7 @@ public partial class DiagnosticsViewModel : ObservableObject
     private readonly ISettingsService? _settingsService;
     private readonly Services.IClipboardService? _clipboardService;
     private bool _isSynchronizingPreferences;
+    private bool _isCopyingLogs;
 
     public DiagnosticsViewModel(
         IFirewallService firewallService,
@@ -231,10 +229,32 @@ public partial class DiagnosticsViewModel : ObservableObject
     async partial void OnStartWithWindowsChanged(bool value)
     {
         if (_isSynchronizingPreferences) return;
-        _startupService?.SetStartWithWindows(value, startMinimized: StartMinimized);
+
+        if (_startupService != null && !_startupService.SetStartWithWindows(value, startMinimized: StartMinimized))
+        {
+            _logger?.LogWarning("Could not update Windows startup setting.");
+            _isSynchronizingPreferences = true;
+            try
+            {
+                StartWithWindows = !value;
+            }
+            finally
+            {
+                _isSynchronizingPreferences = false;
+            }
+            return;
+        }
+
         if (_settingsService != null)
         {
-            await _settingsService.UpdateAsync(s => s with { StartWithWindows = value });
+            try
+            {
+                await _settingsService.UpdateAsync(s => s with { StartWithWindows = value });
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Failed to persist Windows startup preference.");
+            }
         }
     }
 
@@ -243,8 +263,15 @@ public partial class DiagnosticsViewModel : ObservableObject
         if (_isSynchronizingPreferences) return;
         if (_settingsService != null)
         {
-            await _settingsService.UpdateAsync(s => s with { MinimizeToTrayOnClose = value });
-            _logger?.LogInformation("Minimize to tray turned {State}.", value ? "on" : "off");
+            try
+            {
+                await _settingsService.UpdateAsync(s => s with { MinimizeToTrayOnClose = value });
+                _logger?.LogInformation("Minimize to tray turned {State}.", value ? "on" : "off");
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Failed to persist minimize to tray preference.");
+            }
         }
     }
 
@@ -257,8 +284,15 @@ public partial class DiagnosticsViewModel : ObservableObject
         }
         if (_settingsService != null)
         {
-            await _settingsService.UpdateAsync(s => s with { StartMinimized = value });
-            _logger?.LogInformation("Start minimized turned {State}.", value ? "on" : "off");
+            try
+            {
+                await _settingsService.UpdateAsync(s => s with { StartMinimized = value });
+                _logger?.LogInformation("Start minimized turned {State}.", value ? "on" : "off");
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Failed to persist start minimized preference.");
+            }
         }
     }
 
@@ -360,105 +394,16 @@ public partial class DiagnosticsViewModel : ObservableObject
             {
                 foreach (var game in _gameRegistry.Games)
                 {
-                    var customPath = _settingsService?.Current.GetGameSettings(game.Id).CustomExecutablePath;
-                    string? activePath = !string.IsNullOrWhiteSpace(customPath) ? customPath : null;
+                    var gameFeed = game.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase)
+                        ? (_cloudDataService.LatestFeed ?? game.DataSource.LatestFeed)
+                        : game.DataSource.LatestFeed;
 
-                    var gameRules = rules.Where(r => RuleBelongsToGame(r, game.Id, game.DisplayName, game.ExecutableName, activePath)).ToList();
-                    var gameActiveRules = gameRules.Where(r => r.Enabled && r.Metadata != null).ToList();
-
-                    int ruleCount = gameActiveRules.Count;
-                    string rulesText = ruleCount > 0 ? $"{ruleCount} Active" : "None";
-
-                    BlockingProfile gameProfile = BlockingProfile.AllowAll;
-                    if (gameActiveRules.Count > 0)
-                    {
-                        gameProfile = gameActiveRules
-                            .GroupBy(r => r.Metadata!.Profile)
-                            .OrderByDescending(g => g.Count())
-                            .First()
-                            .Key;
-                    }
-                    else if (!string.IsNullOrWhiteSpace(activePath))
-                    {
-                        gameProfile = await _firewallService.GetActiveProfileAsync(activePath);
-                    }
-
-                    string filterText = FormatProfileDisplayName(gameProfile);
-
-                    CloudFeed? gameFeed = null;
-                    if (game.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase))
-                    {
-                        gameFeed = _cloudDataService.LatestFeed ?? game.DataSource.LatestFeed;
-                    }
-                    else
-                    {
-                        gameFeed = game.DataSource.LatestFeed;
-                    }
-
-                    string listText = gameFeed != null
-                        ? (gameFeed.Prefixes.Count == 1 ? "Up to date (1 server)" : $"Up to date ({gameFeed.Prefixes.Count} servers)")
-                        : "Ready";
-
-                    if (game.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase))
-                    {
-                        OverwatchStatusText = listText;
-                    }
-                    else if (game.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase))
-                    {
-                        DeadlockStatusText = listText;
-                    }
-
-                    GameStatuses.Add(new GameStatusItem(
-                        game.Id,
-                        game.DisplayName,
-                        filterText,
-                        rulesText,
-                        ruleCount,
-                        listText,
-                        ruleCount > 0));
+                    await AddGameStatusAsync(game.Id, game.DisplayName, game.ExecutableName, gameFeed, rules);
                 }
             }
             else
             {
-                var customPath = _settingsService?.Current.GetGameSettings("overwatch").CustomExecutablePath;
-                string? activePath = !string.IsNullOrWhiteSpace(customPath) ? customPath : null;
-
-                var gameRules = rules.Where(r => RuleBelongsToGame(r, "overwatch", "Overwatch 2", "Overwatch.exe", activePath)).ToList();
-                var gameActiveRules = gameRules.Where(r => r.Enabled && r.Metadata != null).ToList();
-
-                int ruleCount = gameActiveRules.Count;
-                string rulesText = ruleCount > 0 ? $"{ruleCount} Active" : "None";
-
-                BlockingProfile gameProfile = BlockingProfile.AllowAll;
-                if (gameActiveRules.Count > 0)
-                {
-                    gameProfile = gameActiveRules
-                        .GroupBy(r => r.Metadata!.Profile)
-                        .OrderByDescending(g => g.Count())
-                        .First()
-                        .Key;
-                }
-                else if (!string.IsNullOrWhiteSpace(activePath))
-                {
-                    gameProfile = await _firewallService.GetActiveProfileAsync(activePath);
-                }
-
-                string filterText = FormatProfileDisplayName(gameProfile);
-                var owFeed = _cloudDataService.LatestFeed;
-                string listText = owFeed != null
-                    ? (owFeed.Prefixes.Count == 1 ? "Up to date (1 server)" : $"Up to date ({owFeed.Prefixes.Count} servers)")
-                    : "Ready";
-
-                OverwatchStatusText = listText;
-
-                GameStatuses.Add(new GameStatusItem(
-                    "overwatch",
-                    "Overwatch 2",
-                    filterText,
-                    rulesText,
-                    ruleCount,
-                    listText,
-                    ruleCount > 0));
+                await AddGameStatusAsync("overwatch", "Overwatch 2", "Overwatch.exe", _cloudDataService.LatestFeed, rules);
             }
 
             UpdateSelectedGameStatus();
@@ -472,9 +417,7 @@ public partial class DiagnosticsViewModel : ObservableObject
                 foreach (var game in _gameRegistry.Games)
                 {
                     var detectedInstalls = await game.Locator.DetectInstallationsAsync();
-                    var groupItems = new List<DiagnosticsInstallationItem>();
-
-                    foreach (var inst in detectedInstalls)
+                    var groupItems = detectedInstalls.Select(inst =>
                     {
                         var sourceText = inst.Source switch
                         {
@@ -486,37 +429,16 @@ public partial class DiagnosticsViewModel : ObservableObject
                             _ => $"{game.DisplayName} ({inst.Source})"
                         };
 
-                        var item = new DiagnosticsInstallationItem(
-                            inst.ExecutablePath,
-                            sourceText,
-                            inst.Exists);
+                        return new DiagnosticsInstallationItem(inst.ExecutablePath, sourceText, inst.Exists);
+                    }).ToList();
 
-                        Installations.Add(item);
-                        groupItems.Add(item);
-                    }
-
-                    var customPath = _settingsService?.Current.GetGameSettings(game.Id).CustomExecutablePath;
-                    var activePath = !string.IsNullOrWhiteSpace(customPath)
-                        ? customPath
-                        : (groupItems.FirstOrDefault()?.Path ?? "Not Detected");
-
-                    bool isDetected = groupItems.Count > 0 || !string.IsNullOrWhiteSpace(customPath);
-
-                    GameGroups.Add(new GameDiagnosticsGroup(
-                        game.Id,
-                        game.DisplayName,
-                        game.ExecutableName,
-                        isDetected,
-                        activePath,
-                        groupItems));
+                    AddGameGroup(game.Id, game.DisplayName, game.ExecutableName, groupItems);
                 }
             }
             else
             {
                 var detected = await _overwatchLocator.DetectInstallationsAsync();
-                var groupItems = new List<DiagnosticsInstallationItem>();
-
-                foreach (var inst in detected)
+                var groupItems = detected.Select(inst =>
                 {
                     var sourceText = inst.Source switch
                     {
@@ -528,29 +450,10 @@ public partial class DiagnosticsViewModel : ObservableObject
                         _ => inst.Source.ToString()
                     };
 
-                    var item = new DiagnosticsInstallationItem(
-                        inst.ExecutablePath,
-                        sourceText,
-                        inst.Exists);
+                    return new DiagnosticsInstallationItem(inst.ExecutablePath, sourceText, inst.Exists);
+                }).ToList();
 
-                    Installations.Add(item);
-                    groupItems.Add(item);
-                }
-
-                var customPath = _settingsService?.Current.GetGameSettings("overwatch").CustomExecutablePath;
-                var activePath = !string.IsNullOrWhiteSpace(customPath)
-                    ? customPath
-                    : (groupItems.FirstOrDefault()?.Path ?? "Not Detected");
-
-                bool isDetected = groupItems.Count > 0 || !string.IsNullOrWhiteSpace(customPath);
-
-                GameGroups.Add(new GameDiagnosticsGroup(
-                    "overwatch",
-                    "Overwatch 2",
-                    "Overwatch.exe",
-                    isDetected,
-                    activePath,
-                    groupItems));
+                AddGameGroup("overwatch", "Overwatch 2", "Overwatch.exe", groupItems);
             }
 
             // 4. Synchronize startup & tray preferences
@@ -582,6 +485,88 @@ public partial class DiagnosticsViewModel : ObservableObject
         }
     }
 
+    private async Task AddGameStatusAsync(
+        string gameId,
+        string displayName,
+        string executableName,
+        CloudFeed? gameFeed,
+        IReadOnlyList<InstalledRuleInfo> allRules)
+    {
+        var customPath = _settingsService?.Current.GetGameSettings(gameId).CustomExecutablePath;
+        string? activePath = !string.IsNullOrWhiteSpace(customPath) ? customPath : null;
+
+        var gameActiveRules = allRules
+            .Where(r => r.Enabled && r.Metadata != null && RuleBelongsToGame(r, gameId, displayName, executableName, activePath))
+            .ToList();
+
+        int ruleCount = gameActiveRules.Count;
+        string rulesText = ruleCount > 0 ? $"{ruleCount} Active" : "None";
+
+        BlockingProfile gameProfile = BlockingProfile.AllowAll;
+        if (gameActiveRules.Count > 0)
+        {
+            gameProfile = gameActiveRules
+                .GroupBy(r => r.Metadata!.Profile)
+                .OrderByDescending(g => g.Count())
+                .First()
+                .Key;
+        }
+        else if (!string.IsNullOrWhiteSpace(activePath))
+        {
+            gameProfile = await _firewallService.GetActiveProfileAsync(activePath);
+        }
+
+        string filterText = FormatProfileDisplayName(gameProfile);
+        string listText = gameFeed != null
+            ? (gameFeed.Prefixes.Count == 1 ? "Up to date (1 server)" : $"Up to date ({gameFeed.Prefixes.Count} servers)")
+            : "Ready";
+
+        if (gameId.Equals("overwatch", StringComparison.OrdinalIgnoreCase))
+        {
+            OverwatchStatusText = listText;
+        }
+        else if (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase))
+        {
+            DeadlockStatusText = listText;
+        }
+
+        GameStatuses.Add(new GameStatusItem(
+            gameId,
+            displayName,
+            filterText,
+            rulesText,
+            ruleCount,
+            listText,
+            ruleCount > 0));
+    }
+
+    private void AddGameGroup(
+        string gameId,
+        string displayName,
+        string executableName,
+        List<DiagnosticsInstallationItem> groupItems)
+    {
+        foreach (var item in groupItems)
+        {
+            Installations.Add(item);
+        }
+
+        var customPath = _settingsService?.Current.GetGameSettings(gameId).CustomExecutablePath;
+        var activePath = !string.IsNullOrWhiteSpace(customPath)
+            ? customPath
+            : (groupItems.FirstOrDefault()?.Path ?? "Not Detected");
+
+        bool isDetected = groupItems.Count > 0 || !string.IsNullOrWhiteSpace(customPath);
+
+        GameGroups.Add(new GameDiagnosticsGroup(
+            gameId,
+            displayName,
+            executableName,
+            isDetected,
+            activePath,
+            groupItems));
+    }
+
     [RelayCommand]
     public void OpenLogsFolder()
     {
@@ -592,7 +577,7 @@ public partial class DiagnosticsViewModel : ObservableObject
                 Directory.CreateDirectory(LogsDirectory);
             }
 
-            Process.Start(new ProcessStartInfo
+            using var _ = Process.Start(new ProcessStartInfo
             {
                 FileName = LogsDirectory,
                 UseShellExecute = true
@@ -607,16 +592,16 @@ public partial class DiagnosticsViewModel : ObservableObject
     [RelayCommand]
     public async Task CopyLogsAsync()
     {
-        if (CopyLogsButtonText == "Copied!")
+        if (_isCopyingLogs)
             return;
 
+        _isCopyingLogs = true;
         try
         {
             if (!Directory.Exists(LogsDirectory))
             {
                 CopyLogsButtonText = "No Logs";
                 await Task.Delay(2000);
-                CopyLogsButtonText = "Copy";
                 return;
             }
 
@@ -629,7 +614,6 @@ public partial class DiagnosticsViewModel : ObservableObject
             {
                 CopyLogsButtonText = "No Logs";
                 await Task.Delay(2000);
-                CopyLogsButtonText = "Copy";
                 return;
             }
 
@@ -658,14 +642,17 @@ public partial class DiagnosticsViewModel : ObservableObject
             }
 
             await Task.Delay(2000);
-            CopyLogsButtonText = "Copy";
         }
         catch (Exception ex)
         {
             _logger?.LogWarning(ex, "Could not copy application logs to clipboard.");
             CopyLogsButtonText = "Failed";
             await Task.Delay(2000);
+        }
+        finally
+        {
             CopyLogsButtonText = "Copy";
+            _isCopyingLogs = false;
         }
     }
 

@@ -77,7 +77,7 @@ public sealed class ElevatedWorkerClient : IElevatedWorkerClient
     /// <summary>
     /// Sends an IPC request to the elevated worker, launching it if necessary.
     /// </summary>
-    public async Task<FirewallApplyResult> SendRequestAsync(IpcRequest request, CancellationToken cancellationToken = default)
+    private async Task<FirewallApplyResult> SendRequestAsync(IpcRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -92,8 +92,8 @@ public sealed class ElevatedWorkerClient : IElevatedWorkerClient
             using var clientStream = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             await clientStream.ConnectAsync(timeout: 15000, cancellationToken);
 
-            using var reader = new StreamReader(clientStream);
-            using var writer = new StreamWriter(clientStream) { AutoFlush = true };
+            using var reader = new StreamReader(clientStream, leaveOpen: true);
+            using var writer = new StreamWriter(clientStream, leaveOpen: true) { AutoFlush = true };
 
             // 3. Send JSON request line
             var requestJson = JsonSerializer.Serialize(request);
@@ -169,7 +169,7 @@ public sealed class ElevatedWorkerClient : IElevatedWorkerClient
         try
         {
             _logger?.LogDebug("Starting permission helper...");
-            Process.Start(startInfo);
+            using var process = Process.Start(startInfo);
             return true;
         }
         catch (Win32Exception win32Ex) when (win32Ex.NativeErrorCode == 1223) // ERROR_CANCELLED (User clicked 'No')

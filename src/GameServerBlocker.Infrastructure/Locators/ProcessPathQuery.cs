@@ -10,6 +10,43 @@ namespace GameServerBlocker.Infrastructure.Locators;
 public static class ProcessPathQuery
 {
     /// <summary>
+    /// Searches running processes matching any of the given names and returns the first validated executable path,
+    /// ensuring all enumerated Process handles are disposed.
+    /// </summary>
+    public static string? TryGetRunningProcessPath(
+        IEnumerable<string> processNames,
+        Func<string, bool> validatePath)
+    {
+        foreach (var procName in processNames)
+        {
+            var processes = Process.GetProcessesByName(procName);
+            string? matchedPath = null;
+
+            foreach (var proc in processes)
+            {
+                using (proc)
+                {
+                    if (matchedPath != null)
+                        continue;
+
+                    var path = TryGetProcessPath(proc);
+                    if (path != null && validatePath(path))
+                    {
+                        matchedPath = path;
+                    }
+                }
+            }
+
+            if (matchedPath != null)
+            {
+                return matchedPath;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Attempts to read the executable image path for a process via .NET MainModule or Win32 QueryFullProcessImageName.
     /// </summary>
     public static string? TryGetProcessPath(Process process)

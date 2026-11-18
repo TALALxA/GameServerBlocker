@@ -1,6 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
-using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging;
 using GameServerBlocker.Core.Interfaces;
 using GameServerBlocker.Core.Models;
@@ -12,6 +10,8 @@ namespace GameServerBlocker.Infrastructure.Locators;
 /// </summary>
 public sealed class DeadlockLocator : IGameLocator
 {
+    private static readonly string[] TargetProcessNames = ["project8", "deadlock"];
+
     private readonly ISettingsService _settingsService;
     private readonly ILogger<DeadlockLocator>? _logger;
     private readonly ConcurrentDictionary<string, byte> _loggedPaths = new(StringComparer.OrdinalIgnoreCase);
@@ -54,12 +54,16 @@ public sealed class DeadlockLocator : IGameLocator
             AddIfValid(deadlockSettings.CustomExecutablePath, GameInstallSource.CustomBrowse, "Custom Path");
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         // 2. Currently running Deadlock process
         var processPath = TryGetRunningProcessPath();
         if (processPath != null)
         {
             AddIfValid(processPath, GameInstallSource.RunningProcess, "Running Process");
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         // 3. Steam installation and library folders
         foreach (var steamPath in FindFromSteamLibraries())
@@ -105,12 +109,7 @@ public sealed class DeadlockLocator : IGameLocator
             if (!isDeadlockBinary)
                 return false;
 
-            if (HasAuthenticodeCertificate(path))
-            {
-                return IsSignedByValve(path);
-            }
-
-            return true;
+            return AuthenticodeVerifier.IsUnsignedOrSignedBy(path, "Valve");
         }
         catch (Exception ex)
         {
@@ -123,27 +122,13 @@ public sealed class DeadlockLocator : IGameLocator
     {
         try
         {
-            string[] targetProcessNames = ["project8", "deadlock"];
-            foreach (var procName in targetProcessNames)
-            {
-                var processes = Process.GetProcessesByName(procName);
-                foreach (var proc in processes)
-                {
-                    using (proc)
-                    {
-                        var path = ProcessPathQuery.TryGetProcessPath(proc);
-                        if (path != null && ValidatePath(path))
-                            return path;
-                    }
-                }
-            }
+            return ProcessPathQuery.TryGetRunningProcessPath(TargetProcessNames, ValidatePath);
         }
         catch (Exception ex)
         {
             _logger?.LogDebug(ex, "Error checking running Deadlock processes.");
+            return null;
         }
-
-        return null;
     }
 
     private IEnumerable<string> FindFromSteamLibraries()
@@ -177,32 +162,4 @@ public sealed class DeadlockLocator : IGameLocator
             Path.Combine(programFiles, "Steam", "steamapps", "common", "Deadlock", "game", "bin", "win64", "deadlock.exe")
         ];
     }
-
-#pragma warning disable SYSLIB0057
-    private static bool HasAuthenticodeCertificate(string path)
-    {
-        try
-        {
-            using var cert = X509Certificate.CreateFromSignedFile(path);
-            return cert != null;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private static bool IsSignedByValve(string path)
-    {
-        try
-        {
-            using var cert = X509Certificate.CreateFromSignedFile(path);
-            return cert.Subject.Contains("Valve", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return true;
-        }
-    }
-#pragma warning restore SYSLIB0057
 }
