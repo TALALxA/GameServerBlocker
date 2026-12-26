@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/TALALxA/GameServerBlocker?color=0078D4&label=Release)](https://github.com/TALALxA/GameServerBlocker/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(64--bit)-blue)](https://github.com/TALALxA/GameServerBlocker)
 [![Runtime](https://img.shields.io/badge/.NET-10.0%20LTS-512BD4)](https://dotnet.microsoft.com/)
-[![License](https://img.shields.io/badge/License-Proprietary-darkgray)](https://github.com/TALALxA/GameServerBlocker)
+[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 GameServer Blocker is a modern, lightweight Windows desktop application that gives competitive gamers direct control over match-server regions for online multiplayer games.
 
@@ -99,5 +99,5 @@ powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1
 
 - **Developer & Publisher:** Talal
 - **Repository:** [https://github.com/TALALxA/GameServerBlocker](https://github.com/TALALxA/GameServerBlocker)
-- **Copyright:** (c) 2026 Talal. All rights reserved.
+- **Copyright:** (c) 2026 Talal. Licensed under the [MIT License](LICENSE).
 - **Trademarks:** All game names and logos are trademarks of their respective owners (Blizzard Entertainment, Valve Corporation, and Behaviour Interactive). GameServer Blocker is an independent utility and is not affiliated with or endorsed by any game publisher.
