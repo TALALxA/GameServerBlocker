@@ -3,7 +3,7 @@
 ; Application: GameServer Blocker
 
 #define MyAppName "GameServer Blocker"
-#define MyAppVersion "1.0.3"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "Talal"
 #define MyAppExeName "GameServerBlocker.exe"
 #define MyElevatedExeName "GameServerBlocker.Elevated.exe"
@@ -35,7 +35,10 @@ PrivilegesRequired=admin
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=no
 RestartApplications=no
+DisableDirPage=auto
 DisableProgramGroupPage=yes
+UsePreviousAppDir=yes
+UsePreviousTasks=yes
 UninstallDisplayName={#MyAppName}
 
 [Languages]
@@ -47,6 +50,27 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; Note: "Start with Windows" is intentionally not an installer task. The installer runs elevated
 ; (possibly as a different admin account), so writing to HKCU here could target the wrong user.
 ; The application's Settings toggle owns the startup entry and always writes the real user's hive.
+
+[InstallDelete]
+; Clean obsolete binaries and satellite folders before copying new files during upgrades.
+; User settings/logs in %LOCALAPPDATA%\GameServerBlocker and Windows Firewall rules are preserved.
+Type: files; Name: "{app}\*.dll"
+Type: files; Name: "{app}\*.pdb"
+Type: files; Name: "{app}\*.deps.json"
+Type: files; Name: "{app}\*.runtimeconfig.json"
+Type: filesandordirs; Name: "{app}\cs"
+Type: filesandordirs; Name: "{app}\de"
+Type: filesandordirs; Name: "{app}\es"
+Type: filesandordirs; Name: "{app}\fr"
+Type: filesandordirs; Name: "{app}\it"
+Type: filesandordirs; Name: "{app}\ja"
+Type: filesandordirs; Name: "{app}\ko"
+Type: filesandordirs; Name: "{app}\pl"
+Type: filesandordirs; Name: "{app}\pt-BR"
+Type: filesandordirs; Name: "{app}\ru"
+Type: filesandordirs; Name: "{app}\tr"
+Type: filesandordirs; Name: "{app}\zh-Hans"
+Type: filesandordirs; Name: "{app}\zh-Hant"
 
 [Files]
 Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -63,6 +87,101 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 [Code]
 const
   WM_SETICON = $0080;
+  UninstallRegKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{9D423F8B-B65B-4B6A-9EE8-8A3A8A9E3C12}_is1';
+
+var
+  InstalledVersion: String;
+  IsUpgradeInstall: Boolean;
+  IsReinstall: Boolean;
+
+function TryGetInstalledVersion(out VersionStr: String): Boolean;
+begin
+  Result := RegQueryStringValue(HKLM, UninstallRegKey, 'DisplayVersion', VersionStr);
+  if not Result then
+    Result := RegQueryStringValue(HKCU, UninstallRegKey, 'DisplayVersion', VersionStr);
+  if not Result then
+    VersionStr := '';
+end;
+
+function InitializeSetup(): Boolean;
+var
+  InstalledPacked, NewPacked: Int64;
+  CmpResult: Integer;
+begin
+  Result := True;
+  InstalledVersion := '';
+  IsUpgradeInstall := False;
+  IsReinstall := False;
+
+  if TryGetInstalledVersion(InstalledVersion) and (InstalledVersion <> '') then
+  begin
+    if StrToVersion(InstalledVersion, InstalledPacked) and StrToVersion('{#MyAppVersion}', NewPacked) then
+    begin
+      CmpResult := ComparePackedVersion(InstalledPacked, NewPacked);
+      if CmpResult < 0 then
+      begin
+        IsUpgradeInstall := True;
+      end
+      else if CmpResult = 0 then
+      begin
+        IsReinstall := True;
+        if not WizardSilent then
+        begin
+          if MsgBox(
+            '{#MyAppName} v{#MyAppVersion} is already installed on this computer.' + #13#10 + #13#10 +
+            'Do you want to reinstall/repair it? Your saved settings and active firewall rules will be preserved.',
+            mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDNO then
+          begin
+            Result := False;
+          end;
+        end;
+      end
+      else
+      begin
+        if not WizardSilent then
+        begin
+          if MsgBox(
+            'A newer version of {#MyAppName} (v' + InstalledVersion + ') is already installed.' + #13#10 + #13#10 +
+            'Do you want to downgrade to v{#MyAppVersion}?',
+            mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDNO then
+          begin
+            Result := False;
+          end;
+        end;
+      end;
+    end
+    else
+    begin
+      IsUpgradeInstall := True;
+    end;
+  end;
+end;
+
+procedure InitializeWizard();
+begin
+  if IsUpgradeInstall then
+  begin
+    WizardForm.WelcomeLabel1.Caption := 'Update {#MyAppName}';
+    WizardForm.WelcomeLabel2.Caption :=
+      'Setup detected {#MyAppName} v' + InstalledVersion + ' on your computer and will update it to v{#MyAppVersion}.' + #13#10 + #13#10 +
+      'Your saved settings and active firewall rules will be preserved.' + #13#10 + #13#10 +
+      'Click Next to continue, or Cancel to exit Setup.';
+  end
+  else if IsReinstall then
+  begin
+    WizardForm.WelcomeLabel1.Caption := 'Reinstall {#MyAppName}';
+    WizardForm.WelcomeLabel2.Caption :=
+      'Setup will reinstall {#MyAppName} v{#MyAppVersion} on your computer.' + #13#10 + #13#10 +
+      'Your saved settings and active firewall rules will be preserved.' + #13#10 + #13#10 +
+      'Click Next to continue, or Cancel to exit Setup.';
+  end;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  // On in-place upgrades, preserve the user's previous shortcut selection cleanly
+  Result := IsUpgradeInstall and (PageID = wpSelectTasks);
+end;
 
 function ExtractIconEx(lpszFile: String; nIconIndex: Integer; out phiconLarge: LongWord; out phiconSmall: LongWord; nIcons: Cardinal): Cardinal;
 external 'ExtractIconExW@shell32.dll stdcall';

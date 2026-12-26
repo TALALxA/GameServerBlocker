@@ -105,8 +105,17 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource, IDisposabl
     /// <summary>
     /// Resolves target IP prefixes to block for a specific profile.
     /// </summary>
+    public Task<IReadOnlyList<CloudPrefix>> GetPrefixesForProfileAsync(
+        BlockingProfile profile,
+        CancellationToken cancellationToken = default) =>
+        GetPrefixesForProfileAsync(profile, forceRefresh: false, cancellationToken);
+
+    /// <summary>
+    /// Resolves target IP prefixes to block for a specific profile, optionally bypassing cache.
+    /// </summary>
     public async Task<IReadOnlyList<CloudPrefix>> GetPrefixesForProfileAsync(
         BlockingProfile profile,
+        bool forceRefresh,
         CancellationToken cancellationToken = default)
     {
         if (profile == BlockingProfile.AllowAll)
@@ -114,7 +123,7 @@ public sealed class DeadByDaylightAwsDataService : IServerDataSource, IDisposabl
             return Array.Empty<CloudPrefix>();
         }
 
-        var feed = await GetFeedAsync(forceRefresh: false, cancellationToken);
+        var feed = await GetFeedAsync(forceRefresh, cancellationToken);
 
         return profile switch
         {

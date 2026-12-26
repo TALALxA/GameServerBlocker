@@ -17,27 +17,15 @@ public sealed class GameRegistry : IGameRegistry
         DeadlockSdrDataService deadlockDataService,
         DeadlockLocator deadlockLocator,
         DeadByDaylightAwsDataService dbdDataService,
-        DeadByDaylightLocator dbdLocator)
+        DeadByDaylightLocator dbdLocator,
+        CounterStrike2SdrDataService? cs2DataService = null,
+        CounterStrike2Locator? cs2Locator = null)
     {
         var overwatchGameLocator = overwatchLocator is IGameLocator gl
             ? gl
             : new OverwatchLocatorAdapter(overwatchLocator);
 
-        var overwatchProfiles = new List<ProfileDefinition>
-        {
-            new(BlockingProfile.AllowAll, "Allow All Servers", "No regions blocked (default matchmaking)"),
-            new(BlockingProfile.MiddleEast, "Block Middle East", "Prevents matchmaking on Middle East servers"),
-            new(BlockingProfile.Asia, "Block Asia", "Prevents matchmaking on Asia servers"),
-            new(BlockingProfile.Europe, "Block Europe", "Prevents matchmaking on Europe servers"),
-            new(BlockingProfile.NorthAmerica, "Block North America", "Prevents matchmaking on North America servers"),
-            new(BlockingProfile.SouthAmerica, "Block South America", "Prevents matchmaking on South America servers"),
-            new(BlockingProfile.Oceania, "Block Oceania", "Prevents matchmaking on Oceania servers"),
-            new(BlockingProfile.OutsideEurope, "Europe Only", "Blocks other regions to force EU matches"),
-            new(BlockingProfile.OutsideMiddleEast, "Middle East Only", "Blocks other regions to force ME matches"),
-            new(BlockingProfile.OutsideAsia, "Asia Only", "Blocks other regions to force Asia matches")
-        };
-
-        var deadlockProfiles = new List<ProfileDefinition>
+        var allRegionProfiles = new List<ProfileDefinition>
         {
             new(BlockingProfile.AllowAll, "Allow All Servers", "No regions blocked (default matchmaking)"),
             new(BlockingProfile.MiddleEast, "Block Middle East", "Prevents matchmaking on Middle East servers"),
@@ -70,7 +58,7 @@ public sealed class GameRegistry : IGameRegistry
                 DisplayName: "Overwatch 2",
                 ExecutableName: "Overwatch.exe",
                 SteamAppId: 2357570,
-                SupportedProfiles: overwatchProfiles,
+                SupportedProfiles: allRegionProfiles,
                 DataSource: overwatchDataService,
                 Locator: overwatchGameLocator),
 
@@ -79,9 +67,10 @@ public sealed class GameRegistry : IGameRegistry
                 DisplayName: "Deadlock",
                 ExecutableName: "project8.exe",
                 SteamAppId: 1422450,
-                SupportedProfiles: deadlockProfiles,
+                SupportedProfiles: allRegionProfiles,
                 DataSource: deadlockDataService,
-                Locator: deadlockLocator),
+                Locator: deadlockLocator,
+                AdditionalExecutableNames: ["deadlock.exe"]),
 
             new(
                 Id: "deadbydaylight",
@@ -90,8 +79,21 @@ public sealed class GameRegistry : IGameRegistry
                 SteamAppId: 381210,
                 SupportedProfiles: dbdProfiles,
                 DataSource: dbdDataService,
-                Locator: dbdLocator)
+                Locator: dbdLocator,
+                AdditionalExecutableNames: ["DeadByDaylight-EGS-Shipping.exe", "DeadByDaylight.exe"])
         };
+
+        if (cs2DataService != null && cs2Locator != null)
+        {
+            _games.Add(new GameDefinition(
+                Id: "cs2",
+                DisplayName: "Counter-Strike 2",
+                ExecutableName: "cs2.exe",
+                SteamAppId: 730,
+                SupportedProfiles: allRegionProfiles,
+                DataSource: cs2DataService,
+                Locator: cs2Locator));
+        }
     }
 
     /// <summary>

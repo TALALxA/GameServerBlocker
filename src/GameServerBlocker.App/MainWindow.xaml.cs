@@ -71,9 +71,9 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private readonly Services.TrayIconManager? _trayIconManager;
     private readonly Core.Interfaces.ISettingsService? _settingsService;
+    private HwndSource? _hwndSource;
     private Task? _initializeTask;
     private bool _isExplicitExit;
-    private bool _hasShownTrayNotice;
 
     public MainWindow(
         MainViewModel viewModel,
@@ -137,8 +137,8 @@ public partial class MainWindow : Window
             {
                 _restoreWindowMsg = RegisterWindowMessage(App.RestoreWindowMessageName);
                 _exitWindowMsg = RegisterWindowMessage(App.ExitApplicationMessageName);
-                var source = HwndSource.FromHwnd(hwnd);
-                source?.AddHook(WndProc);
+                _hwndSource = HwndSource.FromHwnd(hwnd);
+                _hwndSource?.AddHook(WndProc);
             }
             catch
             {
@@ -232,18 +232,14 @@ public partial class MainWindow : Window
             e.Cancel = true;
             Hide();
             ShowInTaskbar = false;
-
-            if (!_hasShownTrayNotice)
-            {
-                _hasShownTrayNotice = true;
-                _trayIconManager?.ShowBalloonTip(
-                    "GameServer Blocker",
-                    "Minimized to system tray. Active server block rules remain enforced.",
-                    3000);
-            }
             return;
         }
 
+        if (_hwndSource != null)
+        {
+            _hwndSource.RemoveHook(WndProc);
+            _hwndSource = null;
+        }
         _trayIconManager?.Dispose();
         base.OnClosing(e);
     }

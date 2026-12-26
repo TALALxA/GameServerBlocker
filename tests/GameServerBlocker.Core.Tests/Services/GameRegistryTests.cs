@@ -47,14 +47,15 @@ public class GameRegistryTests
     }
 
     [Fact]
-    public void GameRegistry_ContainsOverwatchDeadlockAndDeadByDaylight()
+    public void GameRegistry_ContainsAllFourSupportedGames()
     {
         var registry = CreateRegistry();
 
-        Assert.Equal(3, registry.Games.Count);
+        Assert.Equal(4, registry.Games.Count);
         Assert.NotNull(registry.GetGame("overwatch"));
         Assert.NotNull(registry.GetGame("deadlock"));
         Assert.NotNull(registry.GetGame("deadbydaylight"));
+        Assert.NotNull(registry.GetGame("cs2"));
     }
 
     [Fact]
@@ -74,14 +75,18 @@ public class GameRegistryTests
         var overwatch = registry.GetGame("OVERWATCH");
         var deadlock = registry.GetGame("DeadLock");
         var dbd = registry.GetGame("DeadByDaylight");
+        var cs2 = registry.GetGame("CS2");
 
         Assert.NotNull(overwatch);
         Assert.NotNull(deadlock);
         Assert.NotNull(dbd);
+        Assert.NotNull(cs2);
         Assert.Equal("project8.exe", deadlock.ExecutableName);
         Assert.Equal(1422450u, deadlock.SteamAppId);
         Assert.Equal("DeadByDaylight-Win64-Shipping.exe", dbd.ExecutableName);
         Assert.Equal(381210u, dbd.SteamAppId);
+        Assert.Equal("cs2.exe", cs2.ExecutableName);
+        Assert.Equal(730u, cs2.SteamAppId);
     }
 
     [Fact]
@@ -155,6 +160,8 @@ public class GameRegistryTests
         var deadlockLocator = new DeadlockLocator(settings);
         var dbdData = new DeadByDaylightAwsDataService();
         var dbdLocator = new DeadByDaylightLocator(settings);
+        var cs2Data = new CounterStrike2SdrDataService();
+        var cs2Locator = new CounterStrike2Locator(settings);
 
         return new GameRegistry(
             new FakeCloudData(),
@@ -162,6 +169,8 @@ public class GameRegistryTests
             deadlockData,
             deadlockLocator,
             dbdData,
-            dbdLocator);
+            dbdLocator,
+            cs2Data,
+            cs2Locator);
     }
 }

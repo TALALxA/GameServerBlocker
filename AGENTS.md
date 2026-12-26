@@ -86,7 +86,7 @@ CRITICAL: Every window in this application (both existing windows and any new wi
 ## 5. Settings Screen Invariants
 - Minimal UI: The Settings screen is built-in within the main application window, remaining minimal, clean, and completely free of developer/technical jargon (no CIDR, subnet counts, sync tokens, generation IDs, or raw protocol descriptions).
 - Single-Page Layout:
-  - Clean card-based sections: Startup preferences, System Tray behavior, and Application Logs (with Open Logs and Copy buttons).
+  - Clean card-based sections: Startup preferences, System Tray behavior, Application Logs (with Open Logs and Copy buttons), and Updates (Check for Updates).
   - Settings navigation button: Unified toggle button in the custom title bar utility area ([Settings] / [Back]) providing zero cursor travel.
   - Full-Window Workspace: When opened, Settings occupies the entire window workspace (hiding the sidebar) with the unified title bar toggle and Escape shortcut.
   - Active firewall filtering state is surfaced directly on the dashboard Server Regions table and summary texts.
@@ -95,7 +95,7 @@ CRITICAL: Every window in this application (both existing windows and any new wi
 
 ## 6. Multi-Game Extensibility & Unified Visual Theme
 - Managed through IGameRegistry and GameDefinition.
-- Currently supported games: Overwatch 2 (Google Cloud data feed), Deadlock (Valve SDR network feed), and Dead by Daylight (Amazon Web Services / AWS data feed).
+- Currently supported games: Overwatch 2 (Google Cloud data feed), Deadlock (Valve SDR network feed), Dead by Daylight (Amazon Web Services / AWS data feed), and Counter-Strike 2 (Valve SDR network feed).
 - Adding new games requires registering their GameDefinition, server data feed, and installation locator without disrupting existing game rules.
 - Unified Windows Accent Blue Theme: Clean, native Windows Accent Blue (#0078D4) applied consistently across all games, region checkboxes, sidebar pills, and action buttons without runtime switching complexity.
 
@@ -104,7 +104,7 @@ CRITICAL: Every window in this application (both existing windows and any new wi
 - Never introduce non-ASCII characters or multibyte UTF-8 sequences. Always use standard ASCII equivalents.
 
 ## 8. Testing & Build Integrity
-- Zero test failures permitted: All unit tests in GameServerBlocker.Core.Tests must pass 100% (currently 355 tests).
+- Zero test failures permitted: All unit tests in GameServerBlocker.Core.Tests must pass 100% (currently 400 tests).
 - All published outputs (publish/) must be refreshed when building or modifying application code.
 
 ## 9. Game Assets & Logo Policy

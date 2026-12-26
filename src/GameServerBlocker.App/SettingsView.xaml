@@ -32,7 +32,7 @@
                            FontSize="16"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource PrimaryTextBrush}" />
-                <TextBlock Text="Application startup, system tray behavior, and application logs"
+                <TextBlock Text="Application startup, system tray, logs, and updates"
                            FontSize="11"
                            Foreground="{StaticResource SecondaryTextBrush}"
                            Margin="0,2,0,0" />
@@ -100,7 +100,8 @@
                         BorderBrush="{StaticResource CardBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="8"
-                        Padding="18,16">
+                        Padding="18,16"
+                        Margin="0,0,0,14">
                     <StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -152,6 +153,52 @@
                                    Foreground="{StaticResource SecondaryTextBrush}"
                                    Margin="0,10,0,0" />
                     </StackPanel>
+                </Border>
+
+                <!-- Updates Card -->
+                <Border Background="{StaticResource CardBackgroundBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="18,16">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Updates"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource PrimaryTextBrush}" />
+                                <TextBlock Text="{Binding CurrentAppVersionText}"
+                                           FontSize="11"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="8,1,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding UpdateStatusText}"
+                                       FontSize="11"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                            <Button Content="Download"
+                                    Command="{Binding OpenUpdateReleasePageCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,8,0"
+                                    Padding="12,6"
+                                    Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVisConverter}}" />
+                            <Button Content="Check for Updates"
+                                    Command="{Binding CheckForUpdatesCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    VerticalAlignment="Center"
+                                    Padding="14,6" />
+                        </StackPanel>
+                    </Grid>
                 </Border>
             </StackPanel>
         </ScrollViewer>

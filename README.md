@@ -16,6 +16,7 @@ By dynamically managing Windows Firewall rules at the game binary level, GameSer
 - **Overwatch 2** (Google Cloud Platform infrastructure)
 - **Deadlock** (Valve Steam Datagram Relay / SDR router network)
 - **Dead by Daylight** (Amazon Web Services / AWS dedicated server infrastructure)
+- **Counter-Strike 2** (Valve Steam Datagram Relay / SDR router network)
 
 ---
 
@@ -24,7 +25,8 @@ By dynamically managing Windows Firewall rules at the game binary level, GameSer
 - **Matchmaking Guidance:** Directs your matchmaking to your preferred regions by cleanly blocking undesirable or distant regional clusters.
 - **Per-Game Firewall Isolation:** Rules target specific game executables only. Authentication servers, login services, friends lists, voice chat, and general web traffic are never blocked.
 - **Automatic Game Detection:** Automatically scans default paths, Windows Registry, Steam library folders, Epic Games installations, and running processes to auto-locate game binaries.
-- **Server Range Update Alerts & Running-Game Safeguard:** Detects when published server IP ranges drift from active firewall rules for a quick one-click update, and prevents conflicting rule edits while a supported game is running.
+- **Server Range Update Alerts & Running-Game Safeguard:** Quietly checks actively blocked games on startup and every 12 hours while running, surfaces active/update dots in the game sidebar and tray tooltip with zero popup interruptions, and prevents conflicting rule edits while a supported game is running.
+- **In-App Release Update Checker:** Checks public GitHub Releases on startup and on demand from Settings, failing silently when offline.
 - **Unelevated Client Security:** The graphical interface runs strictly with standard user privileges (`asInvoker`). Elevated firewall permissions are requested on-demand only when applying changes via a secure local IPC worker.
 - **Native System Tray Integration:** Minimizes cleanly to the Windows notification tray with a dark-themed context menu and single-instance session management.
 - **Jargon-Free Settings:** Streamlined settings interface focused on user preferences: Windows startup, system tray behavior, and diagnostic logs.
@@ -42,9 +44,11 @@ By dynamically managing Windows Firewall rules at the game binary level, GameSer
 
 ## Installation & Download
 
-1. Download the latest installer (`GameServer-Blocker-v1.0.3.exe`) from [GitHub Releases](https://github.com/TALALxA/GameServerBlocker/releases/latest).
+1. Download the latest self-contained installer (`GameServer-Blocker-v1.1.0.exe`) from [GitHub Releases](https://github.com/TALALxA/GameServerBlocker/releases/latest) (no separate .NET install required).
 2. Run the setup wizard and follow the on-screen instructions.
 3. Launch **GameServer Blocker** from your Start Menu or Desktop shortcut.
+
+> **Windows SmartScreen & Anti-Cheat Note:** Because solo-developer installers are not EV code-signed, Windows SmartScreen may show a prompt on first launch; click **More info -> Run anyway** after verifying the SHA-256 checksum listed on the release page. GameServer Blocker only manages standard Windows Firewall rules and never modifies, hooks, or injects into game files or memory.
 
 ---
 
@@ -61,7 +65,7 @@ When you block a distant or undesirable region, the game client cannot communica
 ### Prerequisites
 - Windows 10/11 (64-bit)
 - [.NET 10 SDK](https://dotnet.microsoft.com/)
-- Visual Studio 2022 / VS Code
+- Visual Studio 2022 / 2026 or VS Code
 - [Inno Setup 6](https://jrsoftware.org/isdl.php) (for compiling the installer)
 
 ### Build Solution
@@ -87,7 +91,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1
 - **`GameServerBlocker.Infrastructure`**: Windows Firewall COM interop (`INetFwPolicy2`), dynamic data feeds (GCP, SDR, AWS), game locators, rolling file logging, and Windows startup registry management.
 - **`GameServerBlocker.Elevated`**: On-demand elevated IPC worker executable running with `requireAdministrator` to execute firewall changes without restarting the main app.
 - **`GameServerBlocker.App`**: Modern WPF MVVM client featuring immersive dark mode, custom title bar, system tray manager, and settings.
-- **`GameServerBlocker.Core.Tests`**: Comprehensive unit test suite with 100% pass rate (355 tests).
+- **`GameServerBlocker.Core.Tests`**: Comprehensive unit test suite with 100% pass rate (400 tests).
 
 ---
 
@@ -96,3 +100,4 @@ powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1
 - **Developer & Publisher:** Talal
 - **Repository:** [https://github.com/TALALxA/GameServerBlocker](https://github.com/TALALxA/GameServerBlocker)
 - **Copyright:** (c) 2026 Talal. All rights reserved.
+- **Trademarks:** All game names and logos are trademarks of their respective owners (Blizzard Entertainment, Valve Corporation, and Behaviour Interactive). GameServer Blocker is an independent utility and is not affiliated with or endorsed by any game publisher.

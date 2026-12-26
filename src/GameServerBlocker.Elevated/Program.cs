@@ -24,7 +24,9 @@ public static class Program
         "project8.exe",
         "deadlock.exe",
         "DeadByDaylight-Win64-Shipping.exe",
-        "DeadByDaylight.exe"
+        "DeadByDaylight-EGS-Shipping.exe",
+        "DeadByDaylight.exe",
+        "cs2.exe"
     };
 
     public static async Task<int> Main(string[] args)

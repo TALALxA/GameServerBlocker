@@ -91,11 +91,20 @@ public sealed class GoogleCloudDataService : ICloudDataService, IDisposable
     /// <summary>
     /// Resolves and filters prefixes matching the requested blocking profile.
     /// </summary>
+    public Task<IReadOnlyList<CloudPrefix>> GetPrefixesForProfileAsync(
+        BlockingProfile profile,
+        CancellationToken cancellationToken = default) =>
+        GetPrefixesForProfileAsync(profile, forceRefresh: false, cancellationToken);
+
+    /// <summary>
+    /// Resolves and filters prefixes matching the requested blocking profile, optionally bypassing cache.
+    /// </summary>
     public async Task<IReadOnlyList<CloudPrefix>> GetPrefixesForProfileAsync(
         BlockingProfile profile,
+        bool forceRefresh,
         CancellationToken cancellationToken = default)
     {
-        var allPrefixes = await GetPrefixesAsync(forceRefresh: false, cancellationToken);
+        var allPrefixes = await GetPrefixesAsync(forceRefresh, cancellationToken);
         var filtered = ScopeClassifier.FilterPrefixes(allPrefixes, profile);
 
         _logger?.LogInformation("Selected {MatchCount} servers to block for {Profile}.", filtered.Count, profile);

@@ -110,8 +110,12 @@ public static class FirewallRuleChunker
             return "Deadlock";
 
         if (fileName.Equals("DeadByDaylight-Win64-Shipping.exe", StringComparison.OrdinalIgnoreCase) ||
+            fileName.Equals("DeadByDaylight-EGS-Shipping.exe", StringComparison.OrdinalIgnoreCase) ||
             fileName.Equals("DeadByDaylight.exe", StringComparison.OrdinalIgnoreCase))
             return "Dead by Daylight";
+
+        if (fileName.Equals("cs2.exe", StringComparison.OrdinalIgnoreCase))
+            return "Counter-Strike 2";
 
         var nameWithoutExt = Path.GetFileNameWithoutExtension(programPath);
         return string.IsNullOrWhiteSpace(nameWithoutExt) ? "General" : nameWithoutExt;
@@ -145,6 +149,96 @@ public static class FirewallRuleChunker
         }
 
         return "Block " + string.Join(", ", blockedCodes);
+    }
+
+    /// <summary>
+    /// Formats a blocking profile into a full plain-English display label for UI tooltips and status summaries.
+    /// </summary>
+    public static string FormatProfileLabel(BlockingProfile profile)
+    {
+        if (profile == BlockingProfile.AllowAll) return "Allow All Servers";
+        if (profile == BlockingProfile.AllRegions) return "All Blocked";
+
+        var blockedNames = new List<string>();
+        if (profile.HasFlag(BlockingProfile.MiddleEast)) blockedNames.Add("Middle East");
+        if (profile.HasFlag(BlockingProfile.Asia)) blockedNames.Add("Asia");
+        if (profile.HasFlag(BlockingProfile.Europe)) blockedNames.Add("Europe");
+        if (profile.HasFlag(BlockingProfile.NorthAmerica)) blockedNames.Add("North America");
+        if (profile.HasFlag(BlockingProfile.SouthAmerica)) blockedNames.Add("South America");
+        if (profile.HasFlag(BlockingProfile.Oceania)) blockedNames.Add("Oceania");
+
+        if (blockedNames.Count == 0)
+        {
+            if (profile.HasFlag(BlockingProfile.OutsideEurope)) return "Europe Only";
+            if (profile.HasFlag(BlockingProfile.OutsideMiddleEast)) return "Middle East Only";
+            if (profile.HasFlag(BlockingProfile.OutsideAsia)) return "Asia Only";
+            return profile.ToString();
+        }
+
+        return "Block " + string.Join(", ", blockedNames);
+    }
+
+    /// <summary>
+    /// Determines whether an installed managed firewall rule belongs to the specified game.
+    /// </summary>
+    public static bool RuleBelongsToGame(
+        InstalledRuleInfo rule,
+        string gameId,
+        string displayName,
+        string exeName,
+        string? activePath)
+    {
+        if (!string.IsNullOrWhiteSpace(activePath) &&
+            string.Equals(rule.ProgramPath, activePath, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(rule.ProgramPath))
+        {
+            var ruleExe = Path.GetFileName(rule.ProgramPath);
+            if (ruleExe.Equals(exeName, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase) &&
+                (ruleExe.Equals("deadlock.exe", StringComparison.OrdinalIgnoreCase) ||
+                 ruleExe.Equals("project8.exe", StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+
+            if (gameId.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase) &&
+                (ruleExe.Equals("DeadByDaylight-Win64-Shipping.exe", StringComparison.OrdinalIgnoreCase) ||
+                 ruleExe.Equals("DeadByDaylight-EGS-Shipping.exe", StringComparison.OrdinalIgnoreCase) ||
+                 ruleExe.Equals("DeadByDaylight.exe", StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+
+            if (gameId.Equals("cs2", StringComparison.OrdinalIgnoreCase) &&
+                ruleExe.Equals("cs2.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(rule.Name))
+        {
+            var resolvedName = ResolveGameDisplayName(exeName);
+            if (rule.Name.IndexOf($" - {resolvedName} - ", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                rule.Name.IndexOf($" - {displayName} - ", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                (gameId.Equals("overwatch", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Overwatch", StringComparison.OrdinalIgnoreCase) >= 0) ||
+                (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Deadlock", StringComparison.OrdinalIgnoreCase) >= 0) ||
+                (gameId.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Dead by Daylight", StringComparison.OrdinalIgnoreCase) >= 0) ||
+                (gameId.Equals("cs2", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Counter-Strike 2", StringComparison.OrdinalIgnoreCase) >= 0))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static List<List<T>> ChunkList<T>(IReadOnlyList<T> source, int chunkSize)

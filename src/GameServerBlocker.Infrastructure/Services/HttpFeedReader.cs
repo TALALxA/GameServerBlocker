@@ -22,10 +22,12 @@ internal static class HttpFeedReader
         HttpClient httpClient,
         string url,
         int maxResponseBytes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<HttpRequestMessage>? configureRequest = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+        configureRequest?.Invoke(request);
 
         using var response = await httpClient.SendAsync(
             request,

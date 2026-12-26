@@ -6,8 +6,8 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using Microsoft.Extensions.Logging;
 using GameServerBlocker.App.ViewModels;
-using GameServerBlocker.Core.Interfaces;
 using GameServerBlocker.Core.Models;
+using GameServerBlocker.Infrastructure.Firewall;
 
 namespace GameServerBlocker.App.Services;
 
@@ -25,14 +25,10 @@ public sealed class TrayIconManager : IDisposable
     private const uint NIM_ADD = 0x00000000;
     private const uint NIM_MODIFY = 0x00000001;
     private const uint NIM_DELETE = 0x00000002;
-    private const uint NIM_SETVERSION = 0x00000004;
 
     private const uint NIF_MESSAGE = 0x00000001;
     private const uint NIF_ICON = 0x00000002;
     private const uint NIF_TIP = 0x00000004;
-    private const uint NIF_INFO = 0x00000010;
-
-    private const uint NIIF_INFO = 0x00000001;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NOTIFYICONDATA
@@ -72,8 +68,6 @@ public sealed class TrayIconManager : IDisposable
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern uint RegisterWindowMessage(string lpString);
 
-    private readonly IStartupService _startupService;
-    private readonly ISettingsService _settingsService;
     private readonly ILogger<TrayIconManager>? _logger;
 
     private Window? _mainWindow;
@@ -86,13 +80,8 @@ public sealed class TrayIconManager : IDisposable
     private bool _disposed;
     private PropertyChangedEventHandler? _viewModelPropertyChangedHandler;
 
-    public TrayIconManager(
-        IStartupService startupService,
-        ISettingsService settingsService,
-        ILogger<TrayIconManager>? logger = null)
+    public TrayIconManager(ILogger<TrayIconManager>? logger = null)
     {
-        _startupService = startupService;
-        _settingsService = settingsService;
         _logger = logger;
     }
 
@@ -119,12 +108,15 @@ public sealed class TrayIconManager : IDisposable
         CreateIconHandle();
         AddTrayIcon();
 
-        // Listen for profile changes to update tooltip
+        // Listen for profile, game, and server-update status changes to keep tray tooltip fresh (zero popups)
         if (_viewModel != null)
         {
             _viewModelPropertyChangedHandler = (_, args) =>
             {
-                if (args.PropertyName is nameof(MainViewModel.ActiveProfile) or nameof(MainViewModel.SelectedGame))
+                if (args.PropertyName is nameof(MainViewModel.ActiveProfile)
+                    or nameof(MainViewModel.SelectedGame)
+                    or nameof(MainViewModel.AnyGameStale)
+                    or nameof(MainViewModel.ActiveBlockedGameCount))
                 {
                     UpdateTooltip();
                 }
@@ -201,51 +193,23 @@ public sealed class TrayIconManager : IDisposable
         if (_viewModel == null)
             return "GameServer Blocker";
 
-        var game = _viewModel.GameDisplayName;
-        var profile = _viewModel.ActiveProfile switch
-        {
-            BlockingProfile.AllowAll => "All Servers Allowed",
-            BlockingProfile.MiddleEast => "Middle East Blocked",
-            BlockingProfile.Asia => "Asia Blocked",
-            BlockingProfile.Europe => "Europe Blocked",
-            BlockingProfile.NorthAmerica => "North America Blocked",
-            BlockingProfile.SouthAmerica => "South America Blocked",
-            BlockingProfile.Oceania => "Oceania Blocked",
-            BlockingProfile.OutsideEurope => "Outside Europe Blocked",
-            BlockingProfile.OutsideMiddleEast => "Outside Middle East Blocked",
-            BlockingProfile.OutsideAsia => "Outside Asia Blocked",
-            BlockingProfile.AllRegions => "All Blocked",
-            _ => _viewModel.ActiveProfile.ToString()
-        };
+        return FormatTooltipText(
+            _viewModel.GameDisplayName,
+            _viewModel.ActiveProfile,
+            _viewModel.AnyGameStale);
+    }
 
-        var text = $"GameServer Blocker\n{game}: {profile}";
+    public static string FormatTooltipText(string gameDisplayName, BlockingProfile activeProfile, bool anyGameStale)
+    {
+        var profile = FirewallRuleChunker.FormatProfileLabel(activeProfile);
+        var text = anyGameStale
+            ? $"GameServer Blocker\n{gameDisplayName}: {profile}\nServer update available"
+            : $"GameServer Blocker\n{gameDisplayName}: {profile}";
+
         if (text.Length >= 128)
             text = text[..127];
 
         return text;
-    }
-
-    /// <summary>
-    /// Displays a Windows system tray balloon notification.
-    /// </summary>
-    public void ShowBalloonTip(string title, string message, int timeoutMs = 3000)
-    {
-        if (!_isIconAdded || _hwnd == IntPtr.Zero)
-            return;
-
-        var data = new NOTIFYICONDATA
-        {
-            cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATA>(),
-            hWnd = _hwnd,
-            uID = 1001,
-            uFlags = NIF_INFO,
-            szInfoTitle = title.Length >= 64 ? title[..63] : title,
-            szInfo = message.Length >= 256 ? message[..255] : message,
-            dwInfoFlags = NIIF_INFO,
-            uTimeoutOrVersion = (uint)timeoutMs
-        };
-
-        Shell_NotifyIcon(NIM_MODIFY, ref data);
     }
 
     private IntPtr HwndMessageHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)

@@ -32,6 +32,7 @@
     <Resource Include="Assets\overwatch.png" />
     <Resource Include="Assets\deadlock.png" />
     <Resource Include="Assets\deadbydaylight.png" />
+    <Resource Include="Assets\cs2.png" />
   </ItemGroup>
 
 </Project>

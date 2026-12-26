@@ -8,6 +8,7 @@ using GameServerBlocker.App.Services;
 using GameServerBlocker.Core.Interfaces;
 using GameServerBlocker.Core.Models;
 using GameServerBlocker.Infrastructure.Firewall;
+using GameServerBlocker.Infrastructure.Services;
 
 namespace GameServerBlocker.App.ViewModels;
 
@@ -23,14 +24,23 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly IFileDialogService _fileDialogService;
     private readonly IDiagnosticsDialogService? _diagnosticsDialogService;
     private readonly IGameProcessDetector? _processDetector;
+    private readonly IAppUpdateService? _appUpdateService;
     private readonly ILogger<MainViewModel>? _logger;
     private readonly System.Windows.Threading.DispatcherTimer? _processPollingTimer;
+    private readonly System.Windows.Threading.DispatcherTimer? _stalenessPollingTimer;
+    private readonly CancellationTokenSource _disposeCts = new();
+    private readonly ConcurrentDictionary<string, BlockingProfile> _gameActiveProfiles = new(StringComparer.OrdinalIgnoreCase);
+    private int _backgroundStalenessCheckInFlight;
+    private bool _disposed;
+
+    public string AppVersionText { get; }
 
     public ObservableCollection<ProfileCardViewModel> ProfileCards { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(GameRunningWarningMessage))]
     [NotifyPropertyChangedFor(nameof(ApplyButtonTooltip))]
+    [NotifyPropertyChangedFor(nameof(UpdateStaleButtonTooltip))]
     [NotifyPropertyChangedFor(nameof(ShowGameRunningWarning))]
     private GameDefinition _selectedGame;
 
@@ -51,10 +61,34 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private bool _isDeadByDaylightSelected;
 
     [ObservableProperty]
+    private bool _isCounterStrike2Selected;
+
+    public bool OverwatchHasActiveBlock => GetGameActiveProfile("overwatch") != BlockingProfile.AllowAll;
+    public bool OverwatchIsStale => IsGameMarkedStale("overwatch");
+    public string OverwatchSidebarTooltip => BuildSidebarTooltip("overwatch", "Overwatch 2");
+
+    public bool DeadlockHasActiveBlock => GetGameActiveProfile("deadlock") != BlockingProfile.AllowAll;
+    public bool DeadlockIsStale => IsGameMarkedStale("deadlock");
+    public string DeadlockSidebarTooltip => BuildSidebarTooltip("deadlock", "Deadlock");
+
+    public bool DeadByDaylightHasActiveBlock => GetGameActiveProfile("deadbydaylight") != BlockingProfile.AllowAll;
+    public bool DeadByDaylightIsStale => IsGameMarkedStale("deadbydaylight");
+    public string DeadByDaylightSidebarTooltip => BuildSidebarTooltip("deadbydaylight", "Dead by Daylight");
+
+    public bool CounterStrike2HasActiveBlock => GetGameActiveProfile("cs2") != BlockingProfile.AllowAll;
+    public bool CounterStrike2IsStale => IsGameMarkedStale("cs2");
+    public string CounterStrike2SidebarTooltip => BuildSidebarTooltip("cs2", "Counter-Strike 2");
+
+    public bool AnyGameStale => _gameStaleness.Any(kvp => kvp.Value && GetGameActiveProfile(kvp.Key) != BlockingProfile.AllowAll);
+    public int ActiveBlockedGameCount => _gameActiveProfiles.Count(kvp => kvp.Value != BlockingProfile.AllowAll);
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateStaleSettingsCommand))]
     [NotifyPropertyChangedFor(nameof(ShowGameRunningWarning))]
     [NotifyPropertyChangedFor(nameof(GameRunningWarningMessage))]
     [NotifyPropertyChangedFor(nameof(ApplyButtonTooltip))]
+    [NotifyPropertyChangedFor(nameof(UpdateStaleButtonTooltip))]
     private bool _isGameRunning;
 
     public bool ShowGameRunningWarning => IsGameRunning && SelectedProfile != ActiveProfile;
@@ -86,13 +120,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DiscardChangesCommand))]
+    [NotifyPropertyChangedFor(nameof(HasPendingChanges))]
     [NotifyPropertyChangedFor(nameof(ShowGameRunningWarning))]
     [NotifyPropertyChangedFor(nameof(ApplyButtonTooltip))]
     private BlockingProfile _selectedProfile = BlockingProfile.AllowAll;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DiscardChangesCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateStaleSettingsCommand))]
+    [NotifyPropertyChangedFor(nameof(HasPendingChanges))]
     [NotifyPropertyChangedFor(nameof(IsFirewallActive))]
     [NotifyPropertyChangedFor(nameof(FirewallStatusText))]
     [NotifyPropertyChangedFor(nameof(FirewallStatusTooltip))]
@@ -100,12 +138,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(ApplyButtonTooltip))]
     private BlockingProfile _activeProfile = BlockingProfile.AllowAll;
 
+    public bool HasPendingChanges => SelectedProfile != ActiveProfile;
+
     private bool _isSyncingProfile;
     private int _selectGameGeneration;
     private string? _pendingGameId;
 
     partial void OnActiveProfileChanged(BlockingProfile value)
     {
+        if (!string.IsNullOrWhiteSpace(SelectedGameId))
+        {
+            _gameActiveProfiles[SelectedGameId] = value;
+            NotifySidebarStatusChanged();
+        }
+
         if (_isSyncingProfile) return;
         _isSyncingProfile = true;
         try
@@ -242,7 +288,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplySettingsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DiscardChangesCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateStaleSettingsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SelectGameCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BrowseGameExecutableCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -269,6 +318,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private string? _stalenessBannerText;
 
     [ObservableProperty]
+    private bool _hasAppUpdate;
+
+    [ObservableProperty]
+    private string? _appUpdateBannerText;
+
+    [ObservableProperty]
+    private string? _appUpdateReleaseUrl;
+
+    [ObservableProperty]
     private bool _isSettingsViewActive;
 
     public DiagnosticsViewModel? Diagnostics { get; }
@@ -281,7 +339,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         IDiagnosticsDialogService? diagnosticsDialogService = null,
         DiagnosticsViewModel? diagnosticsViewModel = null,
         IGameProcessDetector? processDetector = null,
-        ILogger<MainViewModel>? logger = null)
+        ILogger<MainViewModel>? logger = null,
+        IAppUpdateService? appUpdateService = null)
     {
         _firewallService = firewallService;
         _gameRegistry = gameRegistry;
@@ -291,6 +350,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Diagnostics = diagnosticsViewModel;
         _processDetector = processDetector;
         _logger = logger;
+        _appUpdateService = appUpdateService;
+
+        AppVersionText = GitHubAppUpdateService.FormatVersionTag(GetCurrentApplicationVersion());
 
         _selectedGame = _gameRegistry.DefaultGame;
         _selectedGameId = _selectedGame.Id;
@@ -321,6 +383,32 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 // DispatcherTimer requires a Dispatcher; gracefully ignored in headless test environments
             }
         }
+
+        try
+        {
+            _stalenessPollingTimer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromHours(12)
+            };
+            _stalenessPollingTimer.Tick += (_, _) =>
+            {
+                if (_settingsService.Current.CheckStalenessOnStartup)
+                {
+                    ScheduleAllActiveGamesStalenessCheck(forceRefresh: true);
+                }
+            };
+            _stalenessPollingTimer.Start();
+        }
+        catch
+        {
+            // DispatcherTimer requires a Dispatcher; gracefully ignored in headless test environments
+        }
+    }
+
+    public static Version GetCurrentApplicationVersion()
+    {
+        var version = typeof(MainViewModel).Assembly.GetName().Version;
+        return GitHubAppUpdateService.NormalizeVersion(version);
     }
 
     /// <summary>
@@ -348,15 +436,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // 3. Locate game executable
             await RefreshGameLocationAsync(cancellationToken);
 
-            // 4. Detect active firewall profile for this game
+            // 4. Detect active firewall profile for selected game and all registered games (for sidebar indicators)
             await RefreshActiveProfileAsync(cancellationToken);
+            await RefreshAllGameActiveStatesAsync(cancellationToken);
 
             // 5. Populate server regions with verified active profile
             PopulateServerRegions(targetGame.Id);
             CheckGameRunningState();
 
-            // 6. Staleness check if a blocking profile is active
-            ScheduleStalenessCheckIfEnabled(targetGame, ActiveProfile, GameExecutablePath, settings.CheckStalenessOnStartup);
+            // 6. Staleness check for all actively blocked games (inactive games are skipped)
+            if (settings.CheckStalenessOnStartup)
+            {
+                ScheduleAllActiveGamesStalenessCheck(forceRefresh: false);
+            }
+
+            // 7. Silent background check for a newer application release on GitHub
+            ScheduleAppUpdateCheck();
         }
         catch (Exception ex)
         {
@@ -369,7 +464,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// Switches the currently active game (e.g. Overwatch 2 vs Deadlock).
     /// Resolves target game path and active profile atomically to prevent intermediate/flickering states.
     /// </summary>
-    [RelayCommand]
+    private bool CanInteractWhenNotBusy() => !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanInteractWhenNotBusy))]
     public async Task SelectGameAsync(string gameId)
     {
         if (IsBusy) return;
@@ -403,6 +500,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             ActiveProfile = detectedProfile;
             SelectedProfile = detectedProfile;
+            _gameActiveProfiles[targetGame.Id] = detectedProfile;
 
             if (detectedProfile == BlockingProfile.AllowAll)
             {
@@ -410,6 +508,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             }
             IsStale = _gameStaleness.TryGetValue(targetGame.Id, out var stale) && stale;
             StalenessBannerText = IsStale ? "Server information has updated." : null;
+            NotifySidebarStatusChanged();
 
             PopulateServerRegions(targetGame.Id);
             SyncModeFromProfile(detectedProfile, updateSelection: true);
@@ -447,6 +546,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         IsOverwatchSelected = targetGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase);
         IsDeadlockSelected = targetGame.Id.Equals("deadlock", StringComparison.OrdinalIgnoreCase);
         IsDeadByDaylightSelected = targetGame.Id.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase);
+        IsCounterStrike2Selected = targetGame.Id.Equals("cs2", StringComparison.OrdinalIgnoreCase);
 
         Diagnostics?.SetSelectedGame(targetGame.Id);
 
@@ -461,22 +561,259 @@ public partial class MainViewModel : ObservableObject, IDisposable
         GameDefinition game,
         BlockingProfile profile,
         string? executablePath,
-        bool checkEnabled)
+        bool checkEnabled,
+        bool forceRefresh = false)
     {
-        if (profile == BlockingProfile.AllowAll || !checkEnabled)
+        if (profile == BlockingProfile.AllowAll || !checkEnabled || _disposed)
             return;
 
+        var token = _disposeCts.Token;
         _ = Task.Run(async () =>
         {
             try
             {
-                await CheckStalenessAsync(game, profile, executablePath, CancellationToken.None);
+                await CheckStalenessAsync(game, profile, executablePath, forceRefresh, token);
+            }
+            catch (OperationCanceledException)
+            {
+                // Shutdown cancellation
             }
             catch (Exception ex)
             {
                 _logger?.LogDebug(ex, "Server update check skipped.");
             }
-        }, CancellationToken.None);
+        }, token);
+    }
+
+    private void ScheduleAllActiveGamesStalenessCheck(bool forceRefresh)
+    {
+        if (_disposed)
+            return;
+
+        var token = _disposeCts.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await CheckAllActiveGamesStalenessAsync(forceRefresh, token);
+            }
+            catch (OperationCanceledException)
+            {
+                // Shutdown cancellation
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Background server update check skipped.");
+            }
+        }, token);
+    }
+
+    private void ScheduleAppUpdateCheck()
+    {
+        if (_appUpdateService == null || _disposed)
+            return;
+
+        var token = _disposeCts.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await CheckForAppUpdateAsync(token);
+            }
+            catch (OperationCanceledException)
+            {
+                // Shutdown cancellation
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Application update check skipped.");
+            }
+        }, token);
+    }
+
+    /// <summary>
+    /// Checks for a newer stable GitHub release and updates the dashboard banner if one is available.
+    /// Silent when offline or unavailable.
+    /// </summary>
+    public async Task CheckForAppUpdateAsync(CancellationToken cancellationToken = default)
+    {
+        if (_appUpdateService == null)
+            return;
+
+        try
+        {
+            var result = await _appUpdateService.CheckForUpdateAsync(GetCurrentApplicationVersion(), cancellationToken);
+            if (!result.IsUpdateAvailable)
+                return;
+
+            RunOnUiThread(() =>
+            {
+                AppUpdateReleaseUrl = result.ReleaseUrl;
+                AppUpdateBannerText = $"GameServer Blocker {result.LatestVersionText} is available.";
+                HasAppUpdate = true;
+                Diagnostics?.ApplyUpdateCheckResult(result);
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Application update check skipped.");
+        }
+    }
+
+    [RelayCommand]
+    public void OpenAppUpdateDownload()
+    {
+        GitHubAppUpdateService.TryOpenReleaseUrl(AppUpdateReleaseUrl, _logger);
+    }
+
+    [RelayCommand]
+    public void DismissAppUpdate()
+    {
+        HasAppUpdate = false;
+    }
+
+    /// <summary>
+    /// Refreshes active blocking status indicators for all registered games in the left sidebar.
+    /// </summary>
+    public async Task RefreshAllGameActiveStatesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var rules = await _firewallService.GetManagedRulesAsync(cancellationToken);
+            var settings = _settingsService.Current;
+
+            foreach (var game in _gameRegistry.Games)
+            {
+                var customPath = settings.GetGameSettings(game.Id).CustomExecutablePath;
+                string? activePath = !string.IsNullOrWhiteSpace(customPath) ? customPath : null;
+
+                var gameActiveRules = rules
+                    .Where(r => r.Enabled && r.Metadata != null &&
+                                FirewallRuleChunker.RuleBelongsToGame(r, game.Id, game.DisplayName, game.ExecutableName, activePath))
+                    .ToList();
+
+                var profile = gameActiveRules.Count > 0
+                    ? gameActiveRules.GroupBy(r => r.Metadata!.Profile).OrderByDescending(g => g.Count()).First().Key
+                    : BlockingProfile.AllowAll;
+
+                if (game.Id.Equals(SelectedGameId, StringComparison.OrdinalIgnoreCase) && ActiveProfile != BlockingProfile.AllowAll && profile == BlockingProfile.AllowAll)
+                {
+                    profile = ActiveProfile;
+                }
+
+                _gameActiveProfiles[game.Id] = profile;
+                if (profile == BlockingProfile.AllowAll)
+                {
+                    _gameStaleness[game.Id] = false;
+                }
+            }
+
+            RunOnUiThread(NotifySidebarStatusChanged);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Could not refresh sidebar game status indicators.");
+        }
+    }
+
+    /// <summary>
+    /// Checks server range freshness for every game that currently has an active blocking filter.
+    /// Games set to Allow All are skipped.
+    /// </summary>
+    public async Task CheckAllActiveGamesStalenessAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
+    {
+        if (Interlocked.CompareExchange(ref _backgroundStalenessCheckInFlight, 1, 0) != 0)
+            return;
+
+        try
+        {
+            if (forceRefresh)
+            {
+                await RefreshAllGameActiveStatesAsync(cancellationToken);
+            }
+
+            foreach (var game in _gameRegistry.Games)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var profile = GetGameActiveProfile(game.Id);
+                if (profile == BlockingProfile.AllowAll)
+                {
+                    _gameStaleness[game.Id] = false;
+                    UpdateStalenessUiState(game.Id, false);
+                    continue;
+                }
+
+                string? exePath = game.Id.Equals(SelectedGameId, StringComparison.OrdinalIgnoreCase)
+                    ? GameExecutablePath
+                    : await ResolveGameExecutablePathAsync(game, cancellationToken);
+
+                await CheckStalenessAsync(game, profile, exePath, forceRefresh, cancellationToken);
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _backgroundStalenessCheckInFlight, 0);
+        }
+    }
+
+    private BlockingProfile GetGameActiveProfile(string gameId)
+    {
+        if (_gameActiveProfiles.TryGetValue(gameId, out var profile))
+            return profile;
+
+        if (SelectedGameId.Equals(gameId, StringComparison.OrdinalIgnoreCase))
+            return ActiveProfile;
+
+        return BlockingProfile.AllowAll;
+    }
+
+    private bool IsGameMarkedStale(string gameId) =>
+        GetGameActiveProfile(gameId) != BlockingProfile.AllowAll &&
+        _gameStaleness.TryGetValue(gameId, out var stale) &&
+        stale;
+
+    private string BuildSidebarTooltip(string gameId, string displayName)
+    {
+        var profile = GetGameActiveProfile(gameId);
+        if (profile == BlockingProfile.AllowAll)
+            return displayName;
+
+        if (IsGameMarkedStale(gameId))
+            return $"{displayName} - Server information has updated";
+
+        return $"{displayName} - {FirewallRuleChunker.FormatProfileLabel(profile)}";
+    }
+
+    private void NotifySidebarStatusChanged()
+    {
+        OnPropertyChanged(nameof(OverwatchHasActiveBlock));
+        OnPropertyChanged(nameof(OverwatchIsStale));
+        OnPropertyChanged(nameof(OverwatchSidebarTooltip));
+        OnPropertyChanged(nameof(DeadlockHasActiveBlock));
+        OnPropertyChanged(nameof(DeadlockIsStale));
+        OnPropertyChanged(nameof(DeadlockSidebarTooltip));
+        OnPropertyChanged(nameof(DeadByDaylightHasActiveBlock));
+        OnPropertyChanged(nameof(DeadByDaylightIsStale));
+        OnPropertyChanged(nameof(DeadByDaylightSidebarTooltip));
+        OnPropertyChanged(nameof(CounterStrike2HasActiveBlock));
+        OnPropertyChanged(nameof(CounterStrike2IsStale));
+        OnPropertyChanged(nameof(CounterStrike2SidebarTooltip));
+        OnPropertyChanged(nameof(AnyGameStale));
+        OnPropertyChanged(nameof(ActiveBlockedGameCount));
+    }
+
+    private static void RunOnUiThread(Action action)
+    {
+        var app = System.Windows.Application.Current;
+        if (app != null && !app.Dispatcher.CheckAccess())
+        {
+            app.Dispatcher.InvokeAsync(action);
+        }
+        else
+        {
+            action();
+        }
     }
 
     /// <summary>
@@ -652,7 +989,30 @@ public partial class MainViewModel : ObservableObject, IDisposable
         await ApplyProfileInternalAsync(SelectedProfile);
     }
 
-    private bool CanUpdateStaleSettings() => !IsBusy && ActiveProfile != BlockingProfile.AllowAll;
+    private bool CanDiscardChanges() => !IsBusy && HasPendingChanges;
+
+    [RelayCommand(CanExecute = nameof(CanDiscardChanges))]
+    public void DiscardChanges()
+    {
+        if (!CanDiscardChanges())
+            return;
+
+        DismissRegionWarning();
+        DismissError();
+        SelectedProfile = ActiveProfile;
+        SyncModeFromProfile(ActiveProfile, updateSelection: true);
+        SyncRegionsFromProfile(ActiveProfile, updateSelection: true);
+        UpdateCardsSelectedState();
+        ApplySettingsCommand.NotifyCanExecuteChanged();
+        DiscardChangesCommand.NotifyCanExecuteChanged();
+    }
+
+    public string UpdateStaleButtonTooltip =>
+        IsGameRunning
+            ? GameRunningWarningMessage
+            : "Update firewall rules with the latest server ranges";
+
+    private bool CanUpdateStaleSettings() => !IsBusy && !IsGameRunning && ActiveProfile != BlockingProfile.AllowAll;
 
     [RelayCommand(CanExecute = nameof(CanUpdateStaleSettings))]
     public async Task UpdateStaleSettingsAsync()
@@ -763,6 +1123,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             ActiveProfile = result.ActiveProfile;
             SelectedProfile = result.ActiveProfile;
+            _gameActiveProfiles[SelectedGameId] = result.ActiveProfile;
             SyncModeFromProfile(result.ActiveProfile, updateSelection: true);
             UpdateCardsActiveState();
             UpdateCardsSelectedState();
@@ -770,6 +1131,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _gameStaleness[SelectedGameId] = false;
             IsStale = false;
             StalenessBannerText = null;
+            NotifySidebarStatusChanged();
 
             StatusMessage = GetSuccessMessageForProfile(ActiveProfile);
             HasStatusMessage = true;
@@ -787,19 +1149,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanInteractWhenNotBusy))]
     public async Task BrowseGameExecutableAsync()
     {
         if (IsBusy)
             return;
 
-        var selected = _fileDialogService.BrowseForGameExecutable(SelectedGame.DisplayName, SelectedGame.ExecutableName);
+        var selected = _fileDialogService.BrowseForGameExecutable(
+            SelectedGame.DisplayName,
+            SelectedGame.GetAllExecutableNames());
         if (string.IsNullOrWhiteSpace(selected))
             return;
 
+        var gameLabel = SelectedGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase) ? "Overwatch" : SelectedGame.DisplayName;
         if (SelectedGame.Locator.ValidatePath(selected))
         {
-            var gameLabel = SelectedGame.Id.Equals("overwatch", StringComparison.OrdinalIgnoreCase) ? "Overwatch" : SelectedGame.DisplayName;
             GameExecutablePath = selected;
             IsGameReady = true;
             GameStatusText = $"{gameLabel}: Ready";
@@ -813,7 +1177,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         else
         {
-            ShowError($"The selected file is not a valid {Path.GetFileNameWithoutExtension(SelectedGame.ExecutableName)} executable.");
+            ShowError($"The selected file is not a valid {gameLabel} executable.");
         }
     }
 
@@ -822,7 +1186,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var settings = await _settingsService.LoadAsync(cancellationToken);
         var gameSettings = settings.GetGameSettings(game.Id);
 
-        if (!string.IsNullOrWhiteSpace(gameSettings.CustomExecutablePath) && File.Exists(gameSettings.CustomExecutablePath))
+        if (!string.IsNullOrWhiteSpace(gameSettings.CustomExecutablePath) &&
+            game.Locator.ValidatePath(gameSettings.CustomExecutablePath))
         {
             return gameSettings.CustomExecutablePath;
         }
@@ -845,7 +1210,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             GameExecutablePath = null;
             IsGameReady = false;
             GameStatusText = $"{gameLabel} not found";
-            GamePathTooltip = $"Click Browse to locate {game.ExecutableName}";
+            GamePathTooltip = $"Click Browse to locate {gameLabel}";
         }
 
         ApplySettingsCommand.NotifyCanExecuteChanged();
@@ -862,12 +1227,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var detectedProfile = await _firewallService.GetActiveProfileAsync(GameExecutablePath, cancellationToken);
         ActiveProfile = detectedProfile;
         SelectedProfile = detectedProfile;
+        _gameActiveProfiles[SelectedGameId] = detectedProfile;
         if (detectedProfile == BlockingProfile.AllowAll)
         {
             _gameStaleness[SelectedGameId] = false;
             IsStale = false;
             StalenessBannerText = null;
         }
+        NotifySidebarStatusChanged();
         SyncModeFromProfile(detectedProfile, updateSelection: true);
         UpdateCardsActiveState();
         UpdateCardsSelectedState();
@@ -878,15 +1245,27 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// Checks whether active firewall rules have drifted from the latest published server ranges for the selected game.
     /// </summary>
     public Task CheckStalenessAsync(CancellationToken cancellationToken = default) =>
-        CheckStalenessAsync(null, null, null, cancellationToken);
+        CheckStalenessAsync(null, null, null, forceRefresh: false, cancellationToken);
 
     /// <summary>
     /// Checks whether active firewall rules have drifted from the latest published server ranges for a specific game and profile.
+    /// </summary>
+    public Task CheckStalenessAsync(
+        GameDefinition? game,
+        BlockingProfile? profile,
+        string? exePath,
+        CancellationToken cancellationToken = default) =>
+        CheckStalenessAsync(game, profile, exePath, forceRefresh: false, cancellationToken);
+
+    /// <summary>
+    /// Checks whether active firewall rules have drifted from the latest published server ranges for a specific game and profile,
+    /// optionally forcing a fresh network fetch.
     /// </summary>
     public async Task CheckStalenessAsync(
         GameDefinition? game,
         BlockingProfile? profile,
         string? exePath,
+        bool forceRefresh,
         CancellationToken cancellationToken = default)
     {
         var targetGame = game ?? SelectedGame;
@@ -902,13 +1281,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            var feedPrefixes = await targetGame.DataSource.GetPrefixesForProfileAsync(targetProfile, cancellationToken);
+            var feedPrefixes = await targetGame.DataSource.GetPrefixesForProfileAsync(targetProfile, forceRefresh, cancellationToken);
             var managedRules = await _firewallService.GetManagedRulesAsync(cancellationToken);
 
             var activeRulesForGame = managedRules
                 .Where(r => r.Metadata?.Profile == targetProfile
                          && r.Enabled
-                         && (string.IsNullOrWhiteSpace(targetPath) || string.Equals(r.ProgramPath, targetPath, StringComparison.OrdinalIgnoreCase)))
+                         && FirewallRuleChunker.RuleBelongsToGame(r, targetGame.Id, targetGame.DisplayName, targetGame.ExecutableName, targetPath))
                 .ToList();
 
             if (activeRulesForGame.Count == 0)
@@ -935,26 +1314,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void UpdateStalenessUiState(string gameId, bool isStale)
     {
-        void Apply()
+        RunOnUiThread(() =>
         {
+            var activeProfileForGame = GetGameActiveProfile(gameId);
+            var effectiveStale = isStale && activeProfileForGame != BlockingProfile.AllowAll;
+            _gameStaleness[gameId] = effectiveStale;
+
             if (SelectedGameId.Equals(gameId, StringComparison.OrdinalIgnoreCase))
             {
-                var effectiveStale = isStale && ActiveProfile != BlockingProfile.AllowAll;
-                _gameStaleness[gameId] = effectiveStale;
                 IsStale = effectiveStale;
                 StalenessBannerText = effectiveStale ? "Server information has updated." : null;
             }
-        }
 
-        var app = System.Windows.Application.Current;
-        if (app != null && !app.Dispatcher.CheckAccess())
-        {
-            app.Dispatcher.InvokeAsync(Apply);
-        }
-        else
-        {
-            Apply();
-        }
+            NotifySidebarStatusChanged();
+        });
     }
 
     [RelayCommand]
@@ -1051,7 +1424,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             ServerRegions.Clear();
-            if (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase))
+            if (gameId.Equals("cs2", StringComparison.OrdinalIgnoreCase))
+            {
+                ServerRegions.Add(new ServerRegionItemViewModel("MiddleEast", "Middle East", "Dubai, Fujairah", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("Asia", "Asia", "Tokyo, Seoul, Singapore, Hong Kong, Mumbai", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("Europe", "Europe", "Frankfurt, Amsterdam, London, Stockholm, Vienna, Warsaw", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("NorthAmerica", "North America", "Virginia, Chicago, Los Angeles, Dallas, Seattle, Atlanta", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("SouthAmerica", "South America", "Sao Paulo, Santiago, Buenos Aires, Lima", onChanged: OnRegionItemChanged));
+                ServerRegions.Add(new ServerRegionItemViewModel("Oceania", "Oceania", "Sydney", onChanged: OnRegionItemChanged));
+            }
+            else if (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase))
             {
                 ServerRegions.Add(new ServerRegionItemViewModel("MiddleEast", "Middle East", "Dubai", onChanged: OnRegionItemChanged));
                 ServerRegions.Add(new ServerRegionItemViewModel("Asia", "Asia", "Tokyo, Seoul, Singapore, Hong Kong, Mumbai", onChanged: OnRegionItemChanged));
@@ -1157,7 +1539,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+
+        _disposed = true;
         _processPollingTimer?.Stop();
+        _stalenessPollingTimer?.Stop();
+        _disposeCts.Cancel();
+        _disposeCts.Dispose();
     }
 
     private void OnRegionItemChanged()

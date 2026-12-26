@@ -7,11 +7,16 @@ namespace GameServerBlocker.Infrastructure.Locators;
 
 /// <summary>
 /// Implements detection chain for locating Dead by Daylight installations
-/// (DeadByDaylight-Win64-Shipping.exe / DeadByDaylight.exe).
+/// (DeadByDaylight-Win64-Shipping.exe / DeadByDaylight-EGS-Shipping.exe / DeadByDaylight.exe).
 /// </summary>
 public sealed class DeadByDaylightLocator : IGameLocator
 {
-    private static readonly string[] TargetProcessNames = ["DeadByDaylight-Win64-Shipping", "DeadByDaylight"];
+    private static readonly string[] TargetProcessNames =
+    [
+        "DeadByDaylight-Win64-Shipping",
+        "DeadByDaylight-EGS-Shipping",
+        "DeadByDaylight"
+    ];
 
     private readonly ISettingsService _settingsService;
     private readonly ILogger<DeadByDaylightLocator>? _logger;
@@ -89,16 +94,20 @@ public sealed class DeadByDaylightLocator : IGameLocator
 
     /// <summary>
     /// Locates the primary executable path for Dead by Daylight.
-    /// Prefers the shipping binary DeadByDaylight-Win64-Shipping.exe over the root launcher.
+    /// Prefers the Steam or Epic shipping binary over the root launcher.
     /// </summary>
     public async Task<string?> LocateExecutableAsync(CancellationToken cancellationToken = default)
     {
         var discovered = await DetectInstallationsAsync(cancellationToken);
         var shipping = discovered.FirstOrDefault(i =>
-            i.Exists && Path.GetFileName(i.ExecutablePath).Equals("DeadByDaylight-Win64-Shipping.exe", StringComparison.OrdinalIgnoreCase));
+            i.Exists && IsShippingExecutable(Path.GetFileName(i.ExecutablePath)));
 
         return shipping?.ExecutablePath ?? discovered.FirstOrDefault(i => i.Exists)?.ExecutablePath;
     }
+
+    private static bool IsShippingExecutable(string fileName) =>
+        fileName.Equals("DeadByDaylight-Win64-Shipping.exe", StringComparison.OrdinalIgnoreCase) ||
+        fileName.Equals("DeadByDaylight-EGS-Shipping.exe", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Validates whether the specified path exists and is a valid Dead by Daylight executable.
@@ -115,6 +124,7 @@ public sealed class DeadByDaylightLocator : IGameLocator
 
             var fileName = Path.GetFileName(path);
             bool isDbdBinary = fileName.Equals("DeadByDaylight-Win64-Shipping.exe", StringComparison.OrdinalIgnoreCase)
+                            || fileName.Equals("DeadByDaylight-EGS-Shipping.exe", StringComparison.OrdinalIgnoreCase)
                             || fileName.Equals("DeadByDaylight.exe", StringComparison.OrdinalIgnoreCase);
 
             if (!isDbdBinary)
@@ -147,20 +157,18 @@ public sealed class DeadByDaylightLocator : IGameLocator
         try
         {
             var candidates = new List<string>();
-
-            candidates.AddRange(SteamAppScanner.FindCandidates(
-                "Dead by Daylight",
+            string[] relativePaths =
+            [
                 Path.Combine("DeadByDaylight", "Binaries", "Win64", "DeadByDaylight-Win64-Shipping.exe"),
                 Path.Combine("DeadByDaylight", "Binaries", "Win64", "DeadByDaylight.exe"),
                 "DeadByDaylight-Win64-Shipping.exe",
-                "DeadByDaylight.exe"));
+                "DeadByDaylight.exe"
+            ];
 
-            candidates.AddRange(SteamAppScanner.FindCandidates(
-                "DeadByDaylight",
-                Path.Combine("DeadByDaylight", "Binaries", "Win64", "DeadByDaylight-Win64-Shipping.exe"),
-                Path.Combine("DeadByDaylight", "Binaries", "Win64", "DeadByDaylight.exe"),
-                "DeadByDaylight-Win64-Shipping.exe",
-                "DeadByDaylight.exe"));
+            foreach (var folderName in new[] { "Dead by Daylight", "DeadByDaylight" })
+            {
+                candidates.AddRange(SteamAppScanner.FindCandidates(folderName, relativePaths));
+            }
 
             return candidates;
         }
@@ -173,16 +181,13 @@ public sealed class DeadByDaylightLocator : IGameLocator
 
     private static IEnumerable<string> FindFromEpicGames()
     {
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-
-        return
-        [
-            Path.Combine(programFiles, "Epic Games", "DeadByDaylight", "DeadByDaylight", "Binaries", "Win64", "DeadByDaylight-Win64-Shipping.exe"),
-            Path.Combine(programFilesX86, "Epic Games", "DeadByDaylight", "DeadByDaylight", "Binaries", "Win64", "DeadByDaylight-Win64-Shipping.exe"),
-            Path.Combine(programFiles, "Epic Games", "DeadByDaylight", "DeadByDaylight.exe"),
-            Path.Combine(programFilesX86, "Epic Games", "DeadByDaylight", "DeadByDaylight.exe")
-        ];
+        return EpicGamesAppScanner.FindCandidates(
+            ["DeadByDaylight", "Dead by Daylight"],
+            Path.Combine("DeadByDaylight", "Binaries", "EGS", "DeadByDaylight-EGS-Shipping.exe"),
+            Path.Combine("DeadByDaylight", "Binaries", "Win64", "DeadByDaylight-Win64-Shipping.exe"),
+            "DeadByDaylight-EGS-Shipping.exe",
+            "DeadByDaylight-Win64-Shipping.exe",
+            "DeadByDaylight.exe");
     }
 
     private static IEnumerable<string> GetDefaultCommonPaths()

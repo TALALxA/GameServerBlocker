@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using GameServerBlocker.Core.Interfaces;
 using GameServerBlocker.Core.Models;
 using GameServerBlocker.Infrastructure.Firewall;
+using GameServerBlocker.Infrastructure.Services;
 
 namespace GameServerBlocker.App.ViewModels;
 
@@ -96,6 +97,21 @@ public partial class DiagnosticsViewModel : ObservableObject
     [ObservableProperty]
     private string _copyLogsButtonText = "Copy";
 
+    public string CurrentAppVersionText { get; }
+
+    [ObservableProperty]
+    private string _updateStatusText = "Check GitHub Releases for the latest version.";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
+    private bool _isCheckingForUpdates;
+
+    [ObservableProperty]
+    private bool _isUpdateAvailable;
+
+    [ObservableProperty]
+    private string? _updateReleaseUrl;
+
     [ObservableProperty]
     private bool _startWithWindows;
 
@@ -118,6 +134,7 @@ public partial class DiagnosticsViewModel : ObservableObject
     private readonly IStartupService? _startupService;
     private readonly ISettingsService? _settingsService;
     private readonly Services.IClipboardService? _clipboardService;
+    private readonly IAppUpdateService? _appUpdateService;
     private bool _isSynchronizingPreferences;
     private bool _isCopyingLogs;
 
@@ -126,7 +143,7 @@ public partial class DiagnosticsViewModel : ObservableObject
         ICloudDataService cloudDataService,
         IOverwatchLocator overwatchLocator,
         ILogger<DiagnosticsViewModel>? logger = null)
-        : this(firewallService, cloudDataService, overwatchLocator, null, null, null, null, logger)
+        : this(firewallService, cloudDataService, overwatchLocator, null, null, null, null, logger, null)
     {
     }
 
@@ -136,7 +153,7 @@ public partial class DiagnosticsViewModel : ObservableObject
         IOverwatchLocator overwatchLocator,
         IGameRegistry? gameRegistry,
         ILogger<DiagnosticsViewModel>? logger = null)
-        : this(firewallService, cloudDataService, overwatchLocator, gameRegistry, null, null, null, logger)
+        : this(firewallService, cloudDataService, overwatchLocator, gameRegistry, null, null, null, logger, null)
     {
     }
 
@@ -148,7 +165,7 @@ public partial class DiagnosticsViewModel : ObservableObject
         IStartupService? startupService,
         ISettingsService? settingsService,
         ILogger<DiagnosticsViewModel>? logger = null)
-        : this(firewallService, cloudDataService, overwatchLocator, gameRegistry, startupService, settingsService, null, logger)
+        : this(firewallService, cloudDataService, overwatchLocator, gameRegistry, startupService, settingsService, null, logger, null)
     {
     }
 
@@ -160,7 +177,8 @@ public partial class DiagnosticsViewModel : ObservableObject
         IStartupService? startupService,
         ISettingsService? settingsService,
         Services.IClipboardService? clipboardService,
-        ILogger<DiagnosticsViewModel>? logger = null)
+        ILogger<DiagnosticsViewModel>? logger = null,
+        IAppUpdateService? appUpdateService = null)
     {
         _firewallService = firewallService;
         _cloudDataService = cloudDataService;
@@ -170,6 +188,9 @@ public partial class DiagnosticsViewModel : ObservableObject
         _settingsService = settingsService;
         _clipboardService = clipboardService;
         _logger = logger;
+        _appUpdateService = appUpdateService;
+
+        CurrentAppVersionText = GitHubAppUpdateService.FormatVersionTag(MainViewModel.GetCurrentApplicationVersion());
 
         LogsDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -278,9 +299,19 @@ public partial class DiagnosticsViewModel : ObservableObject
     async partial void OnStartMinimizedChanged(bool value)
     {
         if (_isSynchronizingPreferences) return;
-        if (StartWithWindows)
+        if (StartWithWindows && _startupService != null && !_startupService.SetStartWithWindows(true, startMinimized: value))
         {
-            _startupService?.SetStartWithWindows(true, startMinimized: value);
+            _logger?.LogWarning("Could not update start minimized Windows startup setting.");
+            _isSynchronizingPreferences = true;
+            try
+            {
+                StartMinimized = !value;
+            }
+            finally
+            {
+                _isSynchronizingPreferences = false;
+            }
+            return;
         }
         if (_settingsService != null)
         {
@@ -656,74 +687,58 @@ public partial class DiagnosticsViewModel : ObservableObject
         }
     }
 
-    public static string FormatProfileDisplayName(BlockingProfile profile)
+    private bool CanCheckForUpdates() => !IsCheckingForUpdates;
+
+    public void ApplyUpdateCheckResult(AppUpdateCheckResult result)
     {
-        if (profile == BlockingProfile.AllowAll) return "Allow All Servers";
-        if (profile == BlockingProfile.AllRegions) return "All Blocked";
-
-        var blockedNames = new List<string>();
-        if (profile.HasFlag(BlockingProfile.MiddleEast)) blockedNames.Add("Middle East");
-        if (profile.HasFlag(BlockingProfile.Asia)) blockedNames.Add("Asia");
-        if (profile.HasFlag(BlockingProfile.Europe)) blockedNames.Add("Europe");
-        if (profile.HasFlag(BlockingProfile.NorthAmerica)) blockedNames.Add("North America");
-        if (profile.HasFlag(BlockingProfile.SouthAmerica)) blockedNames.Add("South America");
-        if (profile.HasFlag(BlockingProfile.Oceania)) blockedNames.Add("Oceania");
-
-        if (blockedNames.Count == 0)
-        {
-            if (profile.HasFlag(BlockingProfile.OutsideEurope)) return "Europe Only";
-            if (profile.HasFlag(BlockingProfile.OutsideMiddleEast)) return "Middle East Only";
-            if (profile.HasFlag(BlockingProfile.OutsideAsia)) return "Asia Only";
-            return profile.ToString();
-        }
-
-        return "Block " + string.Join(", ", blockedNames);
+        IsUpdateAvailable = result.IsUpdateAvailable;
+        UpdateReleaseUrl = result.ReleaseUrl;
+        UpdateStatusText = result.UserMessage ?? (result.IsUpdateAvailable
+            ? $"Update available: {result.LatestVersionText}"
+            : $"You're up to date ({CurrentAppVersionText}).");
     }
 
-    public static bool RuleBelongsToGame(InstalledRuleInfo rule, string gameId, string displayName, string exeName, string? activePath)
+    [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
+    public async Task CheckForUpdatesAsync()
     {
-        if (!string.IsNullOrWhiteSpace(activePath) &&
-            string.Equals(rule.ProgramPath, activePath, StringComparison.OrdinalIgnoreCase))
+        if (IsCheckingForUpdates)
+            return;
+
+        if (_appUpdateService == null)
         {
-            return true;
+            UpdateStatusText = "Update service is unavailable.";
+            return;
         }
 
-        if (!string.IsNullOrWhiteSpace(rule.ProgramPath))
+        IsCheckingForUpdates = true;
+        UpdateStatusText = "Checking for updates...";
+        try
         {
-            var ruleExe = Path.GetFileName(rule.ProgramPath);
-            if (ruleExe.Equals(exeName, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase) &&
-                (ruleExe.Equals("deadlock.exe", StringComparison.OrdinalIgnoreCase) ||
-                 ruleExe.Equals("project8.exe", StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
-
-            if (gameId.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase) &&
-                (ruleExe.Equals("DeadByDaylight-Win64-Shipping.exe", StringComparison.OrdinalIgnoreCase) ||
-                 ruleExe.Equals("DeadByDaylight.exe", StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
+            var result = await _appUpdateService.CheckForUpdateAsync(MainViewModel.GetCurrentApplicationVersion());
+            ApplyUpdateCheckResult(result);
         }
-
-        if (!string.IsNullOrWhiteSpace(rule.Name))
+        catch (Exception ex)
         {
-            var resolvedName = FirewallRuleChunker.ResolveGameDisplayName(exeName);
-            if (rule.Name.IndexOf($" - {resolvedName} - ", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                rule.Name.IndexOf($" - {displayName} - ", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                (gameId.Equals("overwatch", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Overwatch", StringComparison.OrdinalIgnoreCase) >= 0) ||
-                (gameId.Equals("deadlock", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Deadlock", StringComparison.OrdinalIgnoreCase) >= 0) ||
-                (gameId.Equals("deadbydaylight", StringComparison.OrdinalIgnoreCase) && rule.Name.IndexOf(" - Dead by Daylight", StringComparison.OrdinalIgnoreCase) >= 0))
-            {
-                return true;
-            }
+            _logger?.LogDebug(ex, "Manual update check failed safely.");
+            IsUpdateAvailable = false;
+            UpdateReleaseUrl = null;
+            UpdateStatusText = "Couldn't check for updates. Check your internet connection and try again.";
         }
-
-        return false;
+        finally
+        {
+            IsCheckingForUpdates = false;
+        }
     }
+
+    [RelayCommand]
+    public void OpenUpdateReleasePage()
+    {
+        GitHubAppUpdateService.TryOpenReleaseUrl(UpdateReleaseUrl, _logger);
+    }
+
+    public static string FormatProfileDisplayName(BlockingProfile profile) =>
+        FirewallRuleChunker.FormatProfileLabel(profile);
+
+    public static bool RuleBelongsToGame(InstalledRuleInfo rule, string gameId, string displayName, string exeName, string? activePath) =>
+        FirewallRuleChunker.RuleBelongsToGame(rule, gameId, displayName, exeName, activePath);
 }

@@ -135,4 +135,42 @@ public class ElevatedRequestExecutionTests
         Assert.True(clearAll.Success);
         Assert.Empty(adapter.Rules);
     }
+
+    [Fact]
+    public void ExecuteRequest_ApplyProfile_AllowsCounterStrike2Executable()
+    {
+        var adapter = new MockAdapter();
+        var engine = new FirewallTransactionEngine(adapter);
+
+        var response = Program.ExecuteRequest(new IpcRequest
+        {
+            Command = "ApplyProfile",
+            Profile = BlockingProfile.MiddleEast,
+            ProgramPath = @"C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe",
+            Prefixes = ["185.25.183.163/32"]
+        }, engine);
+
+        Assert.True(response.Success);
+        Assert.Equal(2, adapter.Rules.Count);
+        Assert.All(adapter.Rules.Keys, name => Assert.Contains("Counter-Strike 2", name));
+    }
+
+    [Fact]
+    public void ExecuteRequest_ApplyProfile_AllowsDeadByDaylightEpicShippingExecutable()
+    {
+        var adapter = new MockAdapter();
+        var engine = new FirewallTransactionEngine(adapter);
+
+        var response = Program.ExecuteRequest(new IpcRequest
+        {
+            Command = "ApplyProfile",
+            Profile = BlockingProfile.Europe,
+            ProgramPath = @"E:\Epic Games\DeadByDaylight\DeadByDaylight\Binaries\EGS\DeadByDaylight-EGS-Shipping.exe",
+            Prefixes = ["52.0.0.0/16"]
+        }, engine);
+
+        Assert.True(response.Success);
+        Assert.Equal(2, adapter.Rules.Count);
+        Assert.All(adapter.Rules.Keys, name => Assert.Contains("Dead by Daylight", name));
+    }
 }

@@ -12,7 +12,8 @@ public sealed class SystemGameProcessDetector : IGameProcessDetector
     {
         ["overwatch"] = ["Overwatch"],
         ["deadlock"] = ["project8", "deadlock"],
-        ["deadbydaylight"] = ["DeadByDaylight-Win64-Shipping", "DeadByDaylight"]
+        ["deadbydaylight"] = ["DeadByDaylight-Win64-Shipping", "DeadByDaylight-EGS-Shipping", "DeadByDaylight"],
+        ["cs2"] = ["cs2"]
     };
 
     public bool IsGameRunning(string gameId)

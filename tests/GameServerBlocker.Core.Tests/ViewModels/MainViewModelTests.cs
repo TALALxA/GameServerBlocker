@@ -158,7 +158,8 @@ public class MainViewModelTests
     private (MainViewModel Vm, FakeFirewallService Firewall, FakeOverwatchLocator Locator, FakeCloudDataService Cloud, FakeSettingsService Settings, FakeFileDialogService Dialog) CreateSut(
         FakeDiagnosticsDialogService? diagnostics = null,
         FakeGameProcessDetector? processDetector = null,
-        ILogger<MainViewModel>? logger = null)
+        ILogger<MainViewModel>? logger = null,
+        IAppUpdateService? appUpdateService = null)
     {
         var firewall = new FakeFirewallService();
         var locator = new FakeOverwatchLocator();
@@ -171,10 +172,12 @@ public class MainViewModelTests
         var deadlockLocator = new GameServerBlocker.Infrastructure.Locators.DeadlockLocator(settings);
         var dbdData = new GameServerBlocker.Infrastructure.Services.DeadByDaylightAwsDataService();
         var dbdLocator = new GameServerBlocker.Infrastructure.Locators.DeadByDaylightLocator(settings);
-        var registry = new GameServerBlocker.Infrastructure.Services.GameRegistry(cloud, locator, deadlockData, deadlockLocator, dbdData, dbdLocator);
+        var cs2Data = new GameServerBlocker.Infrastructure.Services.CounterStrike2SdrDataService();
+        var cs2Locator = new GameServerBlocker.Infrastructure.Locators.CounterStrike2Locator(settings);
+        var registry = new GameServerBlocker.Infrastructure.Services.GameRegistry(cloud, locator, deadlockData, deadlockLocator, dbdData, dbdLocator, cs2Data, cs2Locator);
 
-        var diagVm = new DiagnosticsViewModel(firewall, cloud, locator, registry, null, settings);
-        var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics, diagVm, processDetector, logger);
+        var diagVm = new DiagnosticsViewModel(firewall, cloud, locator, registry, null, settings, null, null, appUpdateService);
+        var vm = new MainViewModel(firewall, registry, settings, dialog, diagnostics, diagVm, processDetector, logger, appUpdateService);
         return (vm, firewall, locator, cloud, settings, dialog);
     }
 
@@ -1370,6 +1373,254 @@ public class MainViewModelTests
 
         vm.IsBusy = true;
         Assert.False(vm.UpdateStaleSettingsCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void AppVersionText_ReadsAssemblyVersionDynamically()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+
+        Assert.StartsWith("v", vm.AppVersionText);
+        Assert.Matches(@"^v\d+\.\d+\.\d+$", vm.AppVersionText);
+    }
+
+    [Fact]
+    public async Task DiscardChangesCommand_RevertsPendingRegionEditsBackToActiveProfile()
+    {
+        var (vm, _, locator, _, _, _) = CreateSut();
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        Assert.False(vm.HasPendingChanges);
+        Assert.False(vm.DiscardChangesCommand.CanExecute(null));
+
+        var eu = vm.ServerRegions.First(r => r.Id == "Europe");
+        vm.ToggleRegion(eu);
+
+        Assert.True(vm.HasPendingChanges);
+        Assert.True(vm.DiscardChangesCommand.CanExecute(null));
+        Assert.Equal(BlockingProfile.Europe, vm.SelectedProfile);
+
+        vm.DiscardChanges();
+
+        Assert.False(vm.HasPendingChanges);
+        Assert.False(eu.IsBlocked);
+        Assert.Equal(BlockingProfile.AllowAll, vm.SelectedProfile);
+    }
+
+    [Fact]
+    public async Task SelectGameAsync_CounterStrike2_SetsSelectedFlagAndPopulatesSixRegions()
+    {
+        var (vm, _, locator, _, _, _) = CreateSut();
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        await vm.InitializeAsync();
+
+        await vm.SelectGameAsync("cs2");
+
+        Assert.True(vm.IsCounterStrike2Selected);
+        Assert.False(vm.IsOverwatchSelected);
+        Assert.Equal("Counter-Strike 2", vm.GameDisplayName);
+        Assert.Equal(6, vm.ServerRegions.Count);
+        Assert.All(vm.ServerRegions, r => Assert.True(r.IsAvailable));
+    }
+
+    [Fact]
+    public async Task RefreshAllGameActiveStatesAsync_PopulatesSidebarDotsAcrossAllGames()
+    {
+        var (vm, firewall, locator, _, _, _) = CreateSut();
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+
+        var cs2Meta = new FirewallRuleMetadata(BlockingProfile.MiddleEast, "gen_cs2", 1, 1, RuleDirection.Outbound);
+        firewall.ManagedRules.Add(new InstalledRuleInfo(
+            Name: "GameServerBlocker - Counter-Strike 2 - Block ME - Outbound - gen_cs2 - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"C:\Steam\steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe",
+            RemoteAddressesString: "185.25.183.163/32",
+            Enabled: true,
+            Description: cs2Meta.Format(),
+            Metadata: cs2Meta));
+
+        await vm.InitializeAsync();
+
+        Assert.False(vm.OverwatchHasActiveBlock);
+        Assert.True(vm.CounterStrike2HasActiveBlock);
+        Assert.Equal(1, vm.ActiveBlockedGameCount);
+        Assert.Contains("Block Middle East", vm.CounterStrike2SidebarTooltip);
+    }
+
+    [Fact]
+    public async Task CheckAllActiveGamesStalenessAsync_SkipsInactiveGamesAndChecksActiveOnes()
+    {
+        var (vm, firewall, locator, cloud, _, _) = CreateSut();
+        locator.Installations.Add(new OverwatchInstallation(@"C:\Games\Overwatch\_retail_\Overwatch.exe", OverwatchInstallSource.BattleNetRegistry));
+        cloud.ProfilePrefixes[BlockingProfile.MiddleEast] = new List<CloudPrefix>
+        {
+            new(System.Net.IPNetwork.Parse("34.166.0.0/16"), "me-central1", "Google", false)
+        };
+
+        await vm.InitializeAsync();
+
+        // Overwatch is AllowAll (inactive), so CheckAllActiveGamesStalenessAsync must not mark it stale
+        await vm.CheckAllActiveGamesStalenessAsync(forceRefresh: true);
+        Assert.False(vm.OverwatchIsStale);
+        Assert.False(vm.AnyGameStale);
+    }
+
+    private sealed class StubAppUpdateService : IAppUpdateService
+    {
+        private readonly AppUpdateCheckResult _result;
+        public StubAppUpdateService(AppUpdateCheckResult result) => _result = result;
+        public Task<AppUpdateCheckResult> CheckForUpdateAsync(Version currentVersion, CancellationToken cancellationToken = default) =>
+            Task.FromResult(_result);
+    }
+
+    [Fact]
+    public async Task CheckForAppUpdateAsync_WhenUpdateAvailable_ShowsBannerAndSyncsDiagnostics()
+    {
+        var updateService = new StubAppUpdateService(new AppUpdateCheckResult(
+            AppUpdateStatus.UpdateAvailable,
+            "v1.1.0",
+            "v1.2.0",
+            "https://github.com/TALALxA/GameServerBlocker/releases/tag/v1.2.0",
+            "Update available: v1.2.0"));
+
+        var (vm, _, _, _, _, _) = CreateSut(appUpdateService: updateService);
+        await vm.CheckForAppUpdateAsync();
+
+        Assert.True(vm.HasAppUpdate);
+        Assert.Equal("GameServer Blocker v1.2.0 is available.", vm.AppUpdateBannerText);
+        Assert.Equal("https://github.com/TALALxA/GameServerBlocker/releases/tag/v1.2.0", vm.AppUpdateReleaseUrl);
+        Assert.True(vm.Diagnostics?.IsUpdateAvailable);
+
+        vm.DismissAppUpdate();
+        Assert.False(vm.HasAppUpdate);
+    }
+
+    [Fact]
+    public async Task CheckForAppUpdateAsync_WhenOfflineUnavailable_StaysSilentWithNoBannerOrError()
+    {
+        var updateService = new StubAppUpdateService(new AppUpdateCheckResult(
+            AppUpdateStatus.Unavailable,
+            "v1.1.0",
+            UserMessage: "Couldn't check for updates."));
+
+        var (vm, _, _, _, _, _) = CreateSut(appUpdateService: updateService);
+        await vm.CheckForAppUpdateAsync();
+
+        Assert.False(vm.HasAppUpdate);
+        Assert.False(vm.HasErrorMessage);
+    }
+
+    [Fact]
+    public void TrayIconManager_FormatTooltipText_ReflectsOptionBStaleNoticeWithinLimit()
+    {
+        var normal = TrayIconManager.FormatTooltipText("Counter-Strike 2", BlockingProfile.MiddleEast, anyGameStale: false);
+        Assert.Equal("GameServer Blocker\nCounter-Strike 2: Block Middle East", normal);
+
+        var stale = TrayIconManager.FormatTooltipText("Counter-Strike 2", BlockingProfile.MiddleEast, anyGameStale: true);
+        Assert.Contains("Server update available", stale);
+        Assert.True(stale.Length < 128);
+    }
+
+    [Fact]
+    public async Task CheckStalenessAsync_WhenTargetPathIsNull_DoesNotMixRulesFromOtherGames()
+    {
+        var (vm, firewall, _, cloud, _, _) = CreateSut();
+        cloud.ProfilePrefixes[BlockingProfile.MiddleEast] = new List<CloudPrefix>
+        {
+            new(System.Net.IPNetwork.Parse("34.166.0.0/16"), "me-central1", "Google", false)
+        };
+
+        var owMeta = new FirewallRuleMetadata(BlockingProfile.MiddleEast, "gen_ow", 1, 1, RuleDirection.Outbound);
+        firewall.ManagedRules.Add(new InstalledRuleInfo(
+            Name: "GameServerBlocker - Overwatch - Block ME - Outbound - gen_ow - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"C:\Games\Overwatch\_retail_\Overwatch.exe",
+            RemoteAddressesString: "34.166.0.0/16",
+            Enabled: true,
+            Description: owMeta.Format(),
+            Metadata: owMeta));
+
+        var cs2Meta = new FirewallRuleMetadata(BlockingProfile.MiddleEast, "gen_cs2", 1, 1, RuleDirection.Outbound);
+        firewall.ManagedRules.Add(new InstalledRuleInfo(
+            Name: "GameServerBlocker - Counter-Strike 2 - Block ME - Outbound - gen_cs2 - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe",
+            RemoteAddressesString: "185.25.183.163/32",
+            Enabled: true,
+            Description: cs2Meta.Format(),
+            Metadata: cs2Meta));
+
+        firewall.ActiveProfile = BlockingProfile.MiddleEast;
+        await vm.InitializeAsync();
+
+        // Even with GameExecutablePath == null, Overwatch must only compare against Overwatch rules (not CS2 rules)
+        vm.GameExecutablePath = null;
+        await vm.CheckStalenessAsync();
+
+        Assert.False(vm.IsStale);
+    }
+
+    [Fact]
+    public async Task ResolveGameExecutablePathAsync_InvalidSavedCustomPath_FallsBackToLocator()
+    {
+        var (vm, _, locator, _, settings, _) = CreateSut();
+        locator.ValidateFunc = _ => false;
+        var tempFile = Path.GetTempFileName();
+        try
+        {
+            settings.Current = settings.Current.WithGameSettings("overwatch", g => g with { CustomExecutablePath = tempFile });
+            var resolved = await vm.ResolveGameExecutablePathAsync(vm.SelectedGame);
+            Assert.NotEqual(tempFile, resolved);
+        }
+        finally
+        {
+            if (File.Exists(tempFile)) File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public async Task BrowseGameExecutableAsync_InvalidFileForDeadByDaylight_UsesDisplayNameInError()
+    {
+        var (vm, _, _, _, _, dialog) = CreateSut();
+        await vm.InitializeAsync();
+        await vm.SelectGameAsync("deadbydaylight");
+
+        dialog.PathToReturn = @"C:\Windows\System32\notepad.exe";
+        await vm.BrowseGameExecutableAsync();
+
+        Assert.True(vm.HasErrorMessage);
+        Assert.Equal("The selected file is not a valid Dead by Daylight executable.", vm.ErrorMessage);
+    }
+
+    [Fact]
+    public void UpdateStaleSettingsCommand_WhenGameRunning_IsDisabledWithRunningTooltip()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+        vm.ActiveProfile = BlockingProfile.MiddleEast;
+        Assert.True(vm.UpdateStaleSettingsCommand.CanExecute(null));
+
+        vm.IsGameRunning = true;
+
+        Assert.False(vm.UpdateStaleSettingsCommand.CanExecute(null));
+        Assert.Equal("Close Overwatch 2 to apply changes.", vm.UpdateStaleButtonTooltip);
+    }
+
+    [Fact]
+    public void NavigationAndBrowseCommands_WhenBusy_CannotExecute()
+    {
+        var (vm, _, _, _, _, _) = CreateSut();
+
+        Assert.True(vm.SelectGameCommand.CanExecute("cs2"));
+        Assert.True(vm.BrowseGameExecutableCommand.CanExecute(null));
+
+        vm.IsBusy = true;
+
+        Assert.False(vm.SelectGameCommand.CanExecute("cs2"));
+        Assert.False(vm.BrowseGameExecutableCommand.CanExecute(null));
     }
 }
 

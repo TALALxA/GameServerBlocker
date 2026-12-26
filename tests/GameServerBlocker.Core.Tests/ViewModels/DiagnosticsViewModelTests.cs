@@ -658,6 +658,17 @@ public class DiagnosticsViewModelTests
         // When game definition expects DeadByDaylight-Win64-Shipping.exe
         Assert.True(DiagnosticsViewModel.RuleBelongsToGame(ruleShipping, "deadbydaylight", "Dead by Daylight", "DeadByDaylight-Win64-Shipping.exe", null));
         Assert.True(DiagnosticsViewModel.RuleBelongsToGame(ruleLauncher, "deadbydaylight", "Dead by Daylight", "DeadByDaylight-Win64-Shipping.exe", null));
+
+        var ruleEpic = new InstalledRuleInfo(
+            Name: "GameServerBlocker - Dead by Daylight - Block Europe - Outbound - gen1 - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"E:\Epic Games\DeadByDaylight\DeadByDaylight\Binaries\EGS\DeadByDaylight-EGS-Shipping.exe",
+            RemoteAddressesString: "52.0.0.0/16",
+            Enabled: true,
+            Description: meta.Format(),
+            Metadata: meta);
+        Assert.True(DiagnosticsViewModel.RuleBelongsToGame(ruleEpic, "deadbydaylight", "Dead by Daylight", "DeadByDaylight-Win64-Shipping.exe", null));
     }
 
     [Fact]
@@ -687,6 +698,114 @@ public class DiagnosticsViewModelTests
     {
         public bool IsStartWithWindowsEnabled() => false;
         public bool SetStartWithWindows(bool enabled, bool startMinimized = true) => false;
+    }
+
+    private sealed class FakeAppUpdateService : IAppUpdateService
+    {
+        public Func<Version, Task<AppUpdateCheckResult>>? Handler { get; set; }
+
+        public Task<AppUpdateCheckResult> CheckForUpdateAsync(Version currentVersion, CancellationToken cancellationToken = default) =>
+            Handler != null
+                ? Handler(currentVersion)
+                : Task.FromResult(new AppUpdateCheckResult(AppUpdateStatus.UpToDate, "v1.1.0", "v1.1.0", UserMessage: "You're up to date (v1.1.0)."));
+    }
+
+    [Fact]
+    public void RuleBelongsToGame_MatchesCounterStrike2Executable()
+    {
+        var meta = new FirewallRuleMetadata(BlockingProfile.MiddleEast, "gen1", 1, 1, RuleDirection.Outbound);
+        var rule = new InstalledRuleInfo(
+            Name: "GameServerBlocker - Counter-Strike 2 - Block ME - Outbound - gen1 - 01",
+            Grouping: "GameServerBlocker",
+            Direction: RuleDirection.Outbound,
+            ProgramPath: @"D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe",
+            RemoteAddressesString: "185.25.183.163/32",
+            Enabled: true,
+            Description: meta.Format(),
+            Metadata: meta);
+
+        Assert.True(DiagnosticsViewModel.RuleBelongsToGame(rule, "cs2", "Counter-Strike 2", "cs2.exe", null));
+        Assert.False(DiagnosticsViewModel.RuleBelongsToGame(rule, "deadlock", "Deadlock", "project8.exe", null));
+    }
+
+    [Fact]
+    public async Task CheckForUpdatesAsync_WhenServiceThrowsUnexpectedException_HandlesSafelyWithoutCrashing()
+    {
+        var updateService = new FakeAppUpdateService
+        {
+            Handler = _ => throw new InvalidOperationException("Simulated network stack failure")
+        };
+
+        var vm = new DiagnosticsViewModel(
+            new FakeFirewallService(),
+            new FakeCloudDataService(),
+            new FakeOverwatchLocator(),
+            appUpdateService: updateService,
+            gameRegistry: null,
+            startupService: null,
+            settingsService: null,
+            clipboardService: null);
+
+        await vm.CheckForUpdatesAsync();
+
+        Assert.False(vm.IsCheckingForUpdates);
+        Assert.False(vm.IsUpdateAvailable);
+        Assert.Contains("Couldn't check for updates", vm.UpdateStatusText);
+    }
+
+    [Fact]
+    public async Task CheckForUpdatesAsync_WhenUpdateAvailable_ExposesDownloadLinkAndMessage()
+    {
+        var updateService = new FakeAppUpdateService
+        {
+            Handler = _ => Task.FromResult(new AppUpdateCheckResult(
+                AppUpdateStatus.UpdateAvailable,
+                "v1.1.0",
+                "v1.3.0",
+                "https://github.com/TALALxA/GameServerBlocker/releases/tag/v1.3.0",
+                "Update available: v1.3.0"))
+        };
+
+        var vm = new DiagnosticsViewModel(
+            new FakeFirewallService(),
+            new FakeCloudDataService(),
+            new FakeOverwatchLocator(),
+            gameRegistry: null,
+            startupService: null,
+            settingsService: null,
+            clipboardService: null,
+            logger: null,
+            appUpdateService: updateService);
+
+        await vm.CheckForUpdatesAsync();
+
+        Assert.True(vm.IsUpdateAvailable);
+        Assert.Equal("Update available: v1.3.0", vm.UpdateStatusText);
+        Assert.Equal("https://github.com/TALALxA/GameServerBlocker/releases/tag/v1.3.0", vm.UpdateReleaseUrl);
+    }
+
+    private sealed class EnabledThenFailingStartupService : IStartupService
+    {
+        public bool IsStartWithWindowsEnabled() => true;
+        public bool SetStartWithWindows(bool enabled, bool startMinimized = true) => false;
+    }
+
+    [Fact]
+    public void StartMinimized_WhenStartupServiceFails_RevertsToggleAndDoesNotPersist()
+    {
+        var settings = new FakeSettingsService { Current = new AppSettings { StartWithWindows = true, StartMinimized = true } };
+        var vm = new DiagnosticsViewModel(
+            new FakeFirewallService(),
+            new FakeCloudDataService(),
+            new FakeOverwatchLocator(),
+            gameRegistry: null,
+            startupService: new EnabledThenFailingStartupService(),
+            settingsService: settings);
+
+        vm.StartMinimized = false;
+
+        Assert.True(vm.StartMinimized);
+        Assert.True(settings.Current.StartMinimized);
     }
 }
 

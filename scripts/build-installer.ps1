@@ -43,27 +43,28 @@ if ($running) {
     Start-Sleep -Milliseconds 500
 }
 
-# 3. Publish Binaries into publish/
-Write-Host "`n[3/4] Publishing release binaries to publish/..." -ForegroundColor Yellow
-if (-not (Test-Path $PublishDir)) {
-    New-Item -ItemType Directory -Path $PublishDir -Force | Out-Null
+# 3. Publish self-contained win-x64 binaries into a clean publish/ directory
+Write-Host "`n[3/4] Publishing self-contained win-x64 release binaries to publish/..." -ForegroundColor Yellow
+if (Test-Path $PublishDir) {
+    Remove-Item -Path $PublishDir -Recurse -Force
 }
+New-Item -ItemType Directory -Path $PublishDir -Force | Out-Null
 
 $appCsproj = Join-Path $RootDir "src\GameServerBlocker.App\GameServerBlocker.App.csproj"
 $elevatedCsproj = Join-Path $RootDir "src\GameServerBlocker.Elevated\GameServerBlocker.Elevated.csproj"
 
-dotnet publish $appCsproj -c $Configuration -o $PublishDir --nologo
+dotnet publish $appCsproj -c $Configuration -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en -o $PublishDir --nologo
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Failed to publish GameServerBlocker.App."
     exit $LASTEXITCODE
 }
 
-dotnet publish $elevatedCsproj -c $Configuration -o $PublishDir --nologo
+dotnet publish $elevatedCsproj -c $Configuration -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en -o $PublishDir --nologo
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Failed to publish GameServerBlocker.Elevated."
     exit $LASTEXITCODE
 }
-Write-Host "Publish outputs refreshed in $PublishDir." -ForegroundColor Green
+Write-Host "Self-contained win-x64 publish outputs refreshed in $PublishDir." -ForegroundColor Green
 
 # 4. Locate Inno Setup Compiler (ISCC.exe)
 Write-Host "`n[4/4] Compiling installer with Inno Setup..." -ForegroundColor Yellow

@@ -40,6 +40,8 @@ public static class DependencyInjection
         services.AddSingleton<Locators.DeadlockLocator>();
         services.AddSingleton<DeadByDaylightAwsDataService>();
         services.AddSingleton<Locators.DeadByDaylightLocator>();
+        services.AddSingleton<CounterStrike2SdrDataService>();
+        services.AddSingleton<Locators.CounterStrike2Locator>();
         services.AddSingleton<IGameRegistry, GameRegistry>();
 
         // Windows Firewall COM and elevated IPC worker services
@@ -52,6 +54,9 @@ public static class DependencyInjection
 
         // Running game process monitor
         services.AddSingleton<IGameProcessDetector, SystemGameProcessDetector>();
+
+        // GitHub Releases update checker
+        services.AddSingleton<IAppUpdateService, GitHubAppUpdateService>();
 
         return services;
     }
